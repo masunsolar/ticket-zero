@@ -37,7 +37,7 @@ export abstract class Boss {
 
   tick(w: World): void {
     this.t++;
-    if (this.flash > 0) this.flash--;
+    if (this.flash > -6) this.flash--;
     if (this.stage === 1 && this.hp <= this.maxHp / 2) {
       this.stage = 2;
       w.shake(5);
@@ -54,7 +54,7 @@ export abstract class Boss {
   onHit(_i: number, dmg: number, _w: World): void { this.hp -= dmg; }
 
   dyingStep(w: World): void {
-    if (this.flash > 0) this.flash--;
+    if (this.flash > -6) this.flash--;
     if (w.clearT < 170 && w.clearT % 9 === 0) {
       const b = this.boxes[0];
       w.explode(b.x + (Math.random() - 0.5) * b.w * 1.4, b.y - Math.random() * b.h, 34);

@@ -81,9 +81,9 @@ export class GameScene extends Phaser.Scene {
       const t = g.at(c, r);
       let i = -1;
       if (t === T.ONEWAY) i = g.at(c - 1, r) !== t ? TILES.platL : g.at(c + 1, r) !== t ? TILES.platR : TILES.plat;
-      else if (t === T.BELT_L || t === T.BELT_R) i = TILES.belt;
+      else if ((t === T.BELT_L || t === T.BELT_R) && !isSolid(g.at(c, r - 1))) i = TILES.belt;
       else if (t === T.SPIKE) i = TILES.spike;
-      else if (t === T.SOLID) {
+      else if (isSolid(t)) {
         const open = r > 0 && !isSolid(g.at(c, r - 1));
         i = !open ? ((c * 7 + r * 13) % 5 === 0 ? TILES.body2 : TILES.body) : !isSolid(g.at(c - 1, r)) ? TILES.topL : !isSolid(g.at(c + 1, r)) ? TILES.topR : TILES.top;
       }
@@ -125,9 +125,9 @@ export class GameScene extends Phaser.Scene {
       this.acc -= STEP_MS;
       this.wp.t++;
       if (this.intro > 0) this.intro--;
-      const pilot = GameScene.pilot;
+      const pilot = GameScene.pilot, frozen = this.world.hitstop > 0;
       this.world.step(this.world.players.map((_, i) => (pilot ? pilot(this.world, i) : input.read(i))));
-      input.endStep();
+      if (!frozen) input.endStep(); // na micropausa de impacto o comando espera, não se perde
       if (this.afterStep()) return;
     }
   }
@@ -226,7 +226,7 @@ export class GameScene extends Phaser.Scene {
     const c0 = Math.floor(cx / TILE), r0 = Math.floor(cy / TILE);
     for (let r = r0; r <= r0 + 17; r++) for (let c = c0; c <= c0 + 30; c++) {
       const t = g.at(c, r);
-      if (t !== T.BELT_L && t !== T.BELT_R) continue;
+      if ((t !== T.BELT_L && t !== T.BELT_R) || isSolid(g.at(c, r - 1))) continue;
       const right = (t === T.BELT_R ? 1 : -1) * dir > 0;
       this.wp.sprite(Math.floor(this.wp.t / 5) % 2 ? 'belt1' : 'belt0', c * TILE + 8, r * TILE + 5, !right);
     }
@@ -300,8 +300,8 @@ export class GameScene extends Phaser.Scene {
   }
   private drawRadio(p: ScreenPainter): void {
     const r = this.world.radio!, total = 90 + r.text.length * 3, shown = Math.floor((total - r.t) * 0.8);
-    // Fica no rodapé, onde só há chão: não esconde inimigos.
-    const y = 222;
+    // No rodapé só há chão, então não esconde inimigos. No chefe, o rodapé é da barra de vida.
+    const y = this.world.state === 'play' ? 222 : 20;
     p.panel(90, y, 330, 48, 0x181420);
     p.sprite(`ret_${r.who}`, 115, y + 24);
     p.left(NAMES[r.who], 146, y + 2, 0xf0a050);
@@ -319,10 +319,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (w.state !== 'boss') return;
-    p.left(b.name, 120, 18, 0xf4f4f0);
-    p.rect(119, 30, 242, 7, 0x181420);
-    p.rect(120, 31, 240, 5, 0x4a4460);
-    p.rect(120, 31, 240 * Math.max(0, b.hp / b.maxHp), 5, b.stage === 2 ? 0xff5050 : 0xf08a30);
-    p.rect(240, 31, 1, 5, 0x181420);
+    p.text(b.name, 240, 250);
+    p.rect(119, 257, 242, 8, 0x181420);
+    p.rect(120, 258, 240, 6, 0x4a4460);
+    p.rect(120, 258, 240 * Math.max(0, b.hp / b.maxHp), 6, b.stage === 2 ? 0xff5050 : 0xf08a30);
+    p.rect(240, 258, 1, 6, 0x181420);
   }
 }

@@ -121,8 +121,8 @@ export class Hidra extends Boss {
       const col = COLORS[h.num - 1];
       // Pescoço: curva de Bézier desenhada com quadradinhos.
       const mx = (this.x + h.x) / 2 + Math.sin(this.t * 0.05 + h.ph) * 12, my = Math.max(this.y, h.y) + 14;
-      for (let i = 0; i <= 14; i++) {
-        const a = i / 14, b = 1 - a;
+      for (let i = 0; i <= 26; i++) {
+        const a = i / 26, b = 1 - a;
         const nx = b * b * this.x + 2 * a * b * mx + a * a * h.x, ny = b * b * this.y + 2 * a * b * my + a * a * h.y;
         p.rect(nx - 3, ny - 3, 6, 6, 0x181420); p.rect(nx - 2, ny - 2, 4, 4, col);
       }
@@ -131,11 +131,13 @@ export class Hidra extends Boss {
     p.foot(open ? 'hidra_rack1' : 'hidra_rack0', this.x, this.y + 24, false, this.flash > 0 && open);
     if (open) p.sprite('ui_seta', this.x - 48 + Math.sin(this.t * 0.2) * 3, this.y - 12);
     else if (this.order.length) {
-      p.text('CORTE', this.x, this.y - 50, 0xd8dce8);
+      // A ordem precisa estar sempre à vista: quando a câmera desce, o painel acompanha.
+      const top = Math.max(this.y - 50, w.cam.y + 26);
+      p.text('CORTE', this.x, top, 0xd8dce8);
       this.order.forEach((n, i) => {
         const x = this.x - (this.order.length - 1) * 7 + i * 14;
-        p.rect(x - 6, this.y - 43, 12, 12, i === 0 && this.t % 20 < 10 ? 0xffffff : COLORS[n - 1], i ? 0.7 : 1);
-        p.text(String(n), x, this.y - 38, i === 0 && this.t % 20 < 10 ? 0x181420 : 0xffffff);
+        p.rect(x - 6, top + 7, 12, 12, i === 0 && this.t % 20 < 10 ? 0xffffff : COLORS[n - 1], i ? 0.7 : 1);
+        p.text(String(n), x, top + 12, i === 0 && this.t % 20 < 10 ? 0x181420 : 0xffffff);
       });
     }
     for (const h of this.heads) {

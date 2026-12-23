@@ -35,7 +35,7 @@ const COLORS: Record<Debris, number[]> = {
 };
 const WEAPON_DROPS: ItemId[] = ['M', 'S', 'L', 'F'];
 
-export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean; atBoss?: boolean }
+export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean }
 
 export class World {
   tick = 0;
@@ -478,7 +478,7 @@ export class World {
     this.burst(x, y, 'faisca', 2);
     if (boss.boxes[i].weak) {
       boss.onHit(i, dmg, this);
-      boss.flash = 3;
+      if (boss.flash <= -6) boss.flash = 3; // rajada não pode deixar o chefe branco o tempo todo
       this.run.stats.hits++;
       this.sfx('acerto');
     } else this.sfx('tinido');
