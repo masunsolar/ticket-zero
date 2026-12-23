@@ -12,9 +12,9 @@ export const THEMES: Record<ThemeId, Theme> = {
 };
 
 /** Ordem dos blocos no tileset. */
-export const TILES = { top: 0, topL: 1, topR: 2, body: 3, body2: 4, plat: 5, platL: 6, platR: 7, belt: 8, spike: 9 } as const;
+export const TILES = { top: 0, topL: 1, topR: 2, body: 3, body2: 4, plat: 5, platL: 6, platR: 7, belt: 8, spike: 9, fake: 10 } as const;
 export function tileset(id: ThemeId): Pix {
-  const t = THEMES[id], p = new Pix(16 * 10, 16);
+  const t = THEMES[id], p = new Pix(16 * 11, 16);
   const body = (x: number, alt: boolean): void => {
     p.rect(x, 0, 16, 16, t.body).rect(x, 15, 16, 1, t.bodyLo).rect(x + 15, 0, 1, 16, t.bodyLo);
     if (id === 'escritorio' || id === 'diretoria' || id === 'laboratorio') { if (alt) p.rect(x + 3, 4, 10, 1, t.bodyLo).rect(x + 5, 9, 6, 1, t.bodyLo); }
@@ -22,7 +22,8 @@ export function tileset(id: ThemeId): Pix {
     else if (id === 'almoxarifado') p.line(x, 0, x + (alt ? 15 : 7), alt ? 15 : 7, t.bodyLo);
     else { p.ellipse(x + 8, 8, 4, 4, t.bodyLo); if (alt) p.ellipse(x + 8, 8, 2, 2, t.accent); }
   };
-  for (const i of [0, 1, 2, 3, 4, 8]) body(i * 16, i === 4);
+  for (const i of [0, 1, 2, 3, 4, 8, 10]) body(i * 16, i === 4);
+  p.line(164, 3, 168, 8, t.bodyLo).line(168, 8, 165, 13, t.bodyLo).set(169, 9, t.topHi); // rachadura discreta: a dica do segredo
   for (const i of [0, 1, 2]) {
     p.rect(i * 16, 0, 16, 5, t.top).rect(i * 16, 0, 16, 1, t.topHi).rect(i * 16, 5, 16, 1, t.bodyLo);
     if (id === 'almoxarifado') for (let k = 0; k < 16; k++) for (let j = 1; j < 5; j++) if ((k + j) % 8 < 4) p.set(i * 16 + k, j, 'k');

@@ -59,6 +59,8 @@ export interface Run {
   bosses: boolean;
   /** charge: barra do especial, de 0 a 100. cafe: absorve um toque. */
   players: { lives: number; weapon: WeaponId; charge: number; cafe: boolean }[];
+  /** Fases cujo segredo já foi achado. */
+  secrets: string[];
   stats: { kills: number; shots: number; hits: number; deaths: number; steps: number; continues: number };
 }
 

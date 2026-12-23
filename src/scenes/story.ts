@@ -110,6 +110,7 @@ export class CreditsScene extends UiScene {
       [`PRECISÃO: ${st.shots ? Math.min(100, Math.round((st.hits / st.shots) * 100)) : 0}%`, W],
       [`VEZES QUE O TÉO CAIU: ${st.deaths}`, W],
       [`CONTINUES: ${st.continues}`, W],
+      [`SEGREDOS ENCONTRADOS: ${r.secrets.length}`, W],
       [`PONTOS: ${r.score}${record ? '  NOVO RECORDE!' : ''}`, 0xfff27a], ['', W],
       ['ELENCO', Y], ['TÉO: O SUPORTE', W], ['DUDA: A VOZ DA RAZÃO', W], ['KAUÃ: O MOTIVO', W], ['IMPRESSORA-MÃE: ELA MESMA', W],
       ['SEU VALDEMAR: NÃO MEXEU EM NADA', W], ['DR. PRAZO: JÁ FOI EMBORA', W], ['DONA URGÊNCIA: ELA MESMA, URGENTE', W], ['SEU SÓ-UM-MINUTINHO: AINDA NA LINHA', W], ['DR. CLIQUEI-EM-TUDO: NÃO FEZ NADA', W], ['A GESTORA: CHEGOU ONTEM', W], ['', W],

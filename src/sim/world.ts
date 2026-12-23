@@ -79,6 +79,8 @@ export class World {
   private wave = 0;
   private waveT = 0;
   private bossDrone = 0;
+  /** Trecho em que a câmera anda sozinha. */
+  auto: Level['autos'][number] | null = null;
 
   constructor(readonly level: Level, readonly run: Run, o: WorldOpts = {}) {
     this.rng = new Rng(o.seed ?? 7);
@@ -106,7 +108,7 @@ export class World {
       return passed(f.x, f.y) || (this.checkpoint >= 0 && Math.hypot(f.x - at.x, f.y - at.y) < 90);
     });
     while (this.radioAt < level.radio.length && this.checkpoint >= 0 && (up ? level.radio[this.radioAt].at > at.y : level.radio[this.radioAt].at < at.x)) this.radioAt++;
-    while (this.arenaI < level.arenas.length && level.arenas[this.arenaI].x < at.x - 40) this.arenaI++;
+    while (this.arenaI < level.arenas.length && (up ? level.arenas[this.arenaI].y > at.y : level.arenas[this.arenaI].x < at.x - 40)) this.arenaI++;
     this.cam.max = this.grid.cols * TILE - VIEW_W;
     this.cam.x = Math.max(0, Math.min(this.cam.max, at.x - 200));
     const [y0, y1] = camRangeY(this.grid);
@@ -129,7 +131,7 @@ export class World {
     for (const p of this.players) {
       const i = inputs[p.index];
       p.step(this, inv ? { ...i, x: -i.x, y: -i.y } : i);
-      if (p.alive) this.clampToCamera(p);
+      if (p.alive) { this.clampToCamera(p); this.reveal(p); }
     }
     this.camera();
     this.script();
@@ -270,7 +272,47 @@ export class World {
 
   private clampToCamera(p: Player): void {
     const c = this.cam;
+    const pushed = p.x < c.x + 8;
     p.x = Math.max(c.x + 8, Math.min(c.x + VIEW_W - 8, p.x));
+    // A borda empurrou para dentro de uma parede: ficou para trás.
+    if (this.auto && pushed && isSolid(this.grid.atPx(p.x + 4, p.y - 6))) { this.float('FICOU PARA TRÁS!', p.x + 40, p.y - 40); p.kill(this); }
+  }
+  /** Parede falsa: encostar desfaz o bloco inteiro de paredes falsas ligadas. */
+  private reveal(p: Player): void {
+    const g = this.grid;
+    for (const dx of [-7, 7]) for (const dy of [4, 20]) {
+      const c = Math.floor((p.x + dx) / TILE), r = Math.floor((p.y - dy) / TILE);
+      if (g.at(c, r) !== T.FAKE) continue;
+      const open = [[c, r]];
+      while (open.length) {
+        const [a, b] = open.pop()!;
+        if (g.at(a, b) !== T.FAKE) continue;
+        g.set(a, b, T.EMPTY);
+        this.burst(a * TILE + 8, b * TILE + 8, 'fumaca', 4, 1.5);
+        open.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
+      }
+      this.sfx('segredo');
+    }
+  }
+  /** Cabo do chão agarrou o jogador. */
+  snare(p: Player): void {
+    if (this.god) return;
+    p.snare = 80; p.vx = 0;
+    this.sfx('gruda');
+    this.float('PULE PARA SOLTAR!', p.x, p.y - 44);
+  }
+  private stepAuto(lead: Player): void {
+    const c = this.cam;
+    if (!this.auto) {
+      const a = this.level.autos.find(z => lead.x >= z.x + 40 && lead.x < z.x + z.w - VIEW_W);
+      if (!a) return;
+      this.auto = a;
+      c.min = c.x;
+      this.sfx('alerta');
+      this.float('A TELA ESTÁ ANDANDO SOZINHA!', c.x + 240, c.y + 90);
+    }
+    c.min += this.auto.speed;
+    if (c.min >= this.auto.x + this.auto.w - VIEW_W) { this.auto = null; c.min = 0; this.sfx('liberado'); }
   }
 
   private camera(): void {
@@ -288,6 +330,7 @@ export class World {
     if (sy > c.y + 215) ty = sy - 215; else if (sy < c.y + lo) ty = sy - lo;
     const [y0, y1] = camRangeY(this.grid);
     ty = Math.max(y0, Math.min(y1, ty));
+    if (this.vertical && this.arena) ty = this.level.arenas[this.arenaI].y;
     c.x += Math.max(-4, Math.min(4, tx - c.x));
     c.y += Math.max(-5.5, Math.min(5.5, ty - c.y));
   }
@@ -336,6 +379,7 @@ export class World {
       }
     });
     this.reinforce(lead);
+    this.stepAuto(lead);
     this.stepArena(lead);
     this.checkBossDoor(lead);
   }
@@ -364,13 +408,13 @@ export class World {
     const a = this.level.arenas[this.arenaI];
     if (!a) return;
     if (!this.arena) {
-      if (lead.x < a.x + 100) return;
+      if (this.vertical ? !((lead.grounded || lead.airborne) && lead.y <= a.y + a.h - 2 * TILE + 1) : lead.x < a.x + 100) return;
+      if (this.vertical) this.closeFloor((a.y + a.h) / TILE - 2);
       this.arena = { left: a.waves.reduce((n, w) => n + w.length, 0), total: 0 };
       this.arena.total = this.arena.left;
       // Quem ficou fora da sala não pode atirar de onde o jogador não alcança.
-      for (const e of this.enemies.items) if (e.active && e.x < a.x - 8 && !(e.kind === 'perguntinha' && e.state === 1)) e.active = false;
-      this.cam.min = a.x;
-      this.cam.max = a.x + a.w - VIEW_W;
+      for (const e of this.enemies.items) if (e.active && (this.vertical || e.x < a.x - 8) && !(e.kind === 'perguntinha' && e.state === 1)) e.active = false;
+      if (!this.vertical) { this.cam.min = a.x; this.cam.max = a.x + a.w - VIEW_W; }
       this.wave = 0;
       this.waveT = 40;
       this.sfx('senha');
@@ -403,6 +447,9 @@ export class World {
     this.arena.left = waiting;
   }
 
+  /** Fecha o alçapão: a sala vira chão inteiro e ninguém cai de volta. */
+  private closeFloor(r: number): void { for (let c = 0; c < this.grid.cols; c++) if (!isSolid(this.grid.at(c, r))) this.grid.set(c, r, T.SOLID); }
+
   private checkBossDoor(lead: Player): void {
     if (this.state !== 'play') return;
     const b = this.level.boss;
@@ -413,9 +460,7 @@ export class World {
     this.foeShots.clear();
     for (const p of this.players) p.clingers = 0;
     if (this.vertical) {
-      // Fecha o alçapão: a arena vira chão inteiro e ninguém cai de volta.
-      const r = (b.y + 15 * TILE) / TILE;
-      for (let c = 0; c < this.grid.cols; c++) if (!isSolid(this.grid.at(c, r))) this.grid.set(c, r, T.SOLID);
+      this.closeFloor((b.y + 15 * TILE) / TILE);
       for (const p of this.players) if (p.alive && p.y > b.y + 15 * TILE) p.place(lead.x, lead.y);
     } else {
       this.cam.min = b.x;
@@ -441,7 +486,7 @@ export class World {
     for (const p of this.players) {
       if (!p.alive) continue;
       // Ligado no 220: inimigo comum cai só de encostar.
-      if (p.buff === 'monstro' && e.def.debris && overlap(p, e)) { this.killEnemy(e); return; }
+      if (p.buff === 'monstro' && e.def.debris && !e.def.mini && overlap(p, e)) { this.killEnemy(e); return; }
       if (e.touch && overlap(p.hurt, e)) this.hurtPlayer(p);
     }
   }
@@ -633,7 +678,7 @@ export class World {
     this.shake(7);
     this.float('JÁ TENTOU REINICIAR?', this.cam.x + 240, this.cam.y + 110);
     this.foeShots.clear();
-    for (const e of this.enemies.items) if (e.active && e.def.debris) this.killEnemy(e);
+    for (const e of this.enemies.items) if (e.active && e.def.debris) { if (e.def.mini) this.damage(e, 8); else this.killEnemy(e); }
     if (this.boss && this.state === 'boss') this.boss.hp = Math.max(1, this.boss.hp - this.boss.maxHp * 0.1);
   }
 

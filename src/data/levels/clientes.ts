@@ -1,5 +1,6 @@
 import type { LevelData, Section } from '../../sim/level';
 import type { ItemId } from '../../sim/types';
+import type { EnemyKind } from '../../sim/enemies';
 import type { BossId } from '../../sim/bosses';
 
 /** Capítulo "Os Clientes": corredor curto de laboratório, antessala com checkpoint e a luta. */
@@ -8,6 +9,13 @@ const door = (gun: ItemId, can: ItemId, talk: string): Section => ({
   foes: [['drone', 3, 6, gun], ['drone', 6, 7, can]],
   decor: [['d_geladeira', 3, 14], ['d_centrifuga', 6, 14], ['d_senha', 12.5, 7]],
   radio: [[3, 'duda', talk]],
+});
+/** Sala do mini-chefe, com checkpoint na entrada. */
+const mini = (foe: EnemyKind, talk: string): Section => ({
+  size: 32, checkpoint: [2, 14], tiles: [['#', 0, 14, 32, 3], ['=', 5, 11, 4], ['=', 23, 11, 4]],
+  decor: [['d_bancada', 4, 14], ['d_geladeira', 29, 14]],
+  radio: [[2, 'duda', talk]],
+  arena: [[[foe, 25, 14]]],
 });
 /** O teto fechado vira chão quando a gravidade inverte. */
 const arena = (boss: BossId, plats: [number, number][]): Section => ({
@@ -25,6 +33,15 @@ export const urgencia: LevelData = {
       decor: [['d_bancada', 6, 14], ['d_geladeira', 11, 14], ['d_centrifuga', 20, 14], ['d_bancada', 32, 14], ['d_etiquetadora', 38.5, 8], ['d_cartaz', 28, 10]],
       radio: [[5, 'duda', 'LABORATÓRIO CLIENTE. QUATRO CHAMADOS ABERTOS, TODOS COMEÇAM COM "JÁ QUE VOCÊ ESTÁ CONECTADO".']],
     },
+    { // braços de analisador e carimbos no teto
+      size: 40,
+      tiles: [['#', 0, 14, 40, 3], ['#', 0, 0, 40, 3], ['#', 19, 3, 5, 10], ['.', 21, 10, 2, 3], ['?', 21, 10, 2, 3]],
+      props: [{ t: 'braco', x: 9, y: 3, len: 10, period: 270 }, { t: 'garra', x: 15, y: 14 }, { t: 'segredo', x: 21.5, y: 11, item: 'E' }, { t: 'queda', x: 26, y: 3, len: 11, skin: 'laudos' }, { t: 'queda', x: 31, y: 3, len: 11, skin: 'laudos' }, { t: 'porta', x: 37, y: 14, period: 340 }],
+      foes: [['urgente', 13, 14], ['foto', 28, 14], ['jato', 35, 14]],
+      decor: [['d_centrifuga', 5, 14], ['d_etiquetadora', 29, 14]],
+      radio: [[2, 'duda', 'BRAÇO DE ANALISADOR SOLTO. DEITA QUANDO ELE VIER. OU PASSA ENQUANTO ELE PENSA.']],
+    },
+    mini('centrifugona', 'CENTRÍFUGA DESBALANCEADA. QUANDO ELA PULA, O CHÃO MANDA LEMBRANÇA.'),
     door('S', 'C', 'DONA URGÊNCIA. SE ELA PEDIR PRA LIBERAR LAUDO, ATIRE NAS FOLHAS ANTES DO PRAZO.'),
     arena('urgencia', [[7, 11], [19, 11]]),
   ],
@@ -40,6 +57,14 @@ export const minutinho: LevelData = {
       decor: [['d_bancada', 5, 14], ['d_etiquetadora', 20, 14], ['d_geladeira', 39, 14]],
       radio: [[5, 'duda', 'O PRÓXIMO SÓ QUER UM MINUTINHO. LEVA ÁGUA, LANCHE E UM TRAVESSEIRO.']],
     },
+    { // gavetas de reagente, elevador de amostras e choque
+      size: 44,
+      tiles: [['#', 0, 14, 16, 3], ['#', 7, 0, 3, 13], ['#', 22, 14, 22, 3], ['=', 27, 11, 4], ['#', 32, 0, 6, 13], ['.', 34, 8, 3, 3], ['?', 32, 9, 2, 2], ['#', 41, 0, 2, 13]],
+      props: [{ t: 'gaveta', x: 9, y: 12.4, dir: 1, len: 5, period: 180 }, { t: 'mover', x: 17, y: 14, w: 4, dy: -3, period: 220, skin: 'metal' }, { t: 'bobina', x: 24, y: 14, period: 160 }, { t: 'segredo', x: 35, y: 9.5, item: 'R' }, { t: 'torreta', x: 31, y: 12.5, dir: -1, period: 230 }, { t: 'shock', x: 39, y: 14, w: 2, period: 200 }],
+      foes: [['perguntinha', 13, 14], ['urgente', 29, 14], ['perguntinha', 40, 14]],
+      decor: [['d_bancada', 3, 14], ['d_geladeira', 28, 14]],
+    },
+    mini('roteador', 'O ROTEADOR DELE. "JÁ REINICIEI, VIU?" NÃO REINICIOU.'),
     door('M', 'C', 'QUANDO O CABO MIRAR EM VOCÊ, SAI DA LINHA. SE PEGAR, PULA TRÊS VEZES.'),
     arena('minutinho', [[5, 11], [21, 11]]),
   ],
@@ -55,6 +80,15 @@ export const clicador: LevelData = {
       decor: [['d_centrifuga', 5, 14], ['d_analisador', 40, 14]],
       radio: [[5, 'duda', 'ESSE AQUI TEM TRÊS DOUTORADOS E CLICOU EM TUDO. NINGUÉM SABE COMO ELE FEZ.']],
     },
+    { // corre que a tela está fechando
+      size: 72, checkpoint: [2, 14], auto: 0.75,
+      tiles: [['#', 0, 14, 14, 3], ['#', 18, 14, 10, 3], ['#', 21, 0, 4, 13], ['>', 32, 14, 10, 3], ['#', 46, 14, 26, 3], ['#', 50, 11, 6, 3], ['.', 51, 12, 4, 2], ['?', 50, 12, 1, 2], ['#', 61, 0, 3, 13]],
+      props: [{ t: 'desmorona', x: 14, y: 14, w: 4 }, { t: 'desmorona', x: 28, y: 14, w: 4 }, { t: 'press', x: 36, y: 3, len: 11, period: 170 }, { t: 'mover', x: 42.5, y: 13, w: 3, dy: -2, period: 170, skin: 'metal' }, { t: 'segredo', x: 53, y: 12.6, item: 'V' }, { t: 'garra', x: 58, y: 14 }, { t: 'torreta', x: 60, y: 12.5, dir: -1, period: 240 }],
+      foes: [['urgente', 12, 14], ['urgente', 26, 14], ['foto', 40, 14], ['naomexi', 48, 14], ['urgente', 67, 14]],
+      decor: [['d_analisador', 6, 14], ['d_centrifuga', 47, 14]],
+      radio: [[3, 'duda', 'ELE CLICOU EM "ROLAGEM AUTOMÁTICA". CORRE.']],
+    },
+    mini('antivirus', 'ESSE ANTIVÍRUS VENCEU EM 2014 E ACHA QUE O VÍRUS É VOCÊ.'),
     door('L', 'C', 'ELE PROVOCA ERRO IMPOSSÍVEL. LÊ O AVISO NO MEIO DA TELA ANTES DE CORRER.'),
     arena('clicador', [[8, 11], [18, 11]]),
   ],
@@ -70,6 +104,15 @@ export const gestora: LevelData = {
       decor: [['d_bancada', 5, 14], ['d_analisador', 24, 14], ['d_etiquetadora', 40, 14], ['d_geladeira', 45, 14]],
       radio: [[5, 'duda', 'A GESTORA. QUER QUATRO COISAS AO MESMO TEMPO E NENHUMA ESTÁ NO CHAMADO.']],
     },
+    { // tudo ao mesmo tempo, como ela gosta
+      size: 46,
+      tiles: [['#', 0, 14, 20, 3], ['#', 0, 0, 46, 3], ['#', 12, 3, 3, 10], ['#', 24, 14, 22, 3], ['=', 27, 11, 3], ['=', 30, 8, 3], ['#', 34, 3, 6, 10], ['.', 36, 5, 3, 3], ['?', 34, 6, 2, 2]],
+      props: [{ t: 'torreta', x: 11, y: 12.5, dir: -1, period: 220 }, { t: 'braco', x: 17, y: 3, len: 10, period: 260, phase: 60 }, { t: 'desmorona', x: 20, y: 14, w: 4 }, { t: 'segredo', x: 37, y: 6.5, item: 'V' }, { t: 'goteira', x: 26, y: 3, period: 170 }, { t: 'gaveta', x: 34, y: 12.4, dir: -1, len: 4, period: 190, phase: 40 }, { t: 'porta', x: 43, y: 14, period: 300 }],
+      foes: [['urgente', 9, 14], ['jato', 31, 8], ['laser', 41, 14]],
+      decor: [['d_bancada', 4, 14], ['d_analisador', 28, 14]],
+      radio: [[2, 'duda', 'ETIQUETA, LAUDO, GAVETA, BRAÇO. ELA PEDIU TUDO JUNTO E O LABORATÓRIO OBEDECEU.']],
+    },
+    mini('etiquetona', 'ETIQUETADORA INDUSTRIAL. SE ELA APONTAR EM LINHA RETA, DEITA.'),
     door('F', 'E', 'O ANALISADOR AGUENTA TIRO. MIRA NELA, NÃO NELE. DEPOIS DESSA, SÓ FALTA A IMPRESSORA.'),
     arena('gestora', [[4, 11], [14, 11]]),
   ],

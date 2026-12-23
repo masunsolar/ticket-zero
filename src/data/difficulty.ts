@@ -11,7 +11,7 @@ export const DIFFICULTIES: Difficulty[] = [
 
 export function newRun(diff: Difficulty, konami = false, bosses = false): Run {
   return {
-    diff, konami, bosses, score: 0, continues: diff.continues,
+    diff, konami, bosses, secrets: [], score: 0, continues: diff.continues,
     players: [{ lives: konami ? 30 : diff.lives, weapon: 'G', charge: 100, cafe: false }],
     stats: { kills: 0, shots: 0, hits: 0, deaths: 0, steps: 0, continues: 0 },
   };

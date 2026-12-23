@@ -4,12 +4,14 @@ import { Grid, T } from './physics';
 import type { Who } from './types';
 import type { EnemyKind } from './enemies';
 import type { BossId } from './bosses';
+import type { TrapSpec } from './traps';
 
 /**
  * Formato das fases. Uma fase é uma lista de seções coladas uma na outra; dentro da seção as
  * coordenadas são locais e em blocos de 16 px. Assim dá para mudar uma seção sem recalcular o resto.
  */
-export type TileKind = '#' | '=' | '>' | '<' | '^';
+/** '?' parece parede, mas deixa passar: esconde os segredos. '.' abre um vão em um bloco já desenhado. */
+export type TileKind = '#' | '=' | '>' | '<' | '^' | '?' | '.';
 export type FoeSpec = [kind: EnemyKind, x: number, y: number, param?: string];
 
 export type PropSpec =
@@ -19,7 +21,8 @@ export type PropSpec =
   | { t: 'shock'; x: number; y: number; w: number; period: number; phase?: number }
   | { t: 'fan'; x: number; y: number; w: number; h: number; fx?: number; fy?: number; period?: number }
   | { t: 'head'; x: number; y: number; w: number; len: number; period: number }
-  | { t: 'clock'; x: number; y: number };
+  | { t: 'clock'; x: number; y: number }
+  | TrapSpec;
 
 export interface Section {
   /** Largura (fases laterais) ou altura (fase vertical), em blocos. */
@@ -34,6 +37,8 @@ export interface Section {
   checkpoint?: [x: number, y: number];
   /** Trava a câmera nesta seção até todas as ondas serem atendidas. */
   arena?: FoeSpec[][];
+  /** A câmera anda sozinha nesta seção, em pixels por passo. Quem fica para trás perde a vida. */
+  auto?: number;
   boss?: BossId;
 }
 
@@ -61,11 +66,12 @@ export interface Level {
   decor: (At & { frame: string })[];
   radio: { at: number; who: Who; text: string }[];
   checkpoints: At[];
-  arenas: { x: number; w: number; waves: { kind: EnemyKind; x: number; y: number; param: string }[][] }[];
+  autos: { x: number; w: number; speed: number }[];
+  arenas: { x: number; y: number; w: number; h: number; waves: { kind: EnemyKind; x: number; y: number; param: string }[][] }[];
   boss: { id: BossId; x: number; y: number };
 }
 
-const CODE: Record<TileKind, number> = { '#': T.SOLID, '=': T.ONEWAY, '>': T.BELT_R, '<': T.BELT_L, '^': T.SPIKE };
+const CODE: Record<TileKind, number> = { '#': T.SOLID, '=': T.ONEWAY, '>': T.BELT_R, '<': T.BELT_L, '^': T.SPIKE, '?': T.FAKE, '.': T.EMPTY };
 
 /** Converte os dados de uma fase em grade de colisão e listas em pixels. */
 export function compile(data: LevelData): Level {
@@ -74,7 +80,7 @@ export function compile(data: LevelData): Level {
   const grid = up ? new Grid(VIEW_COLS, total) : new Grid(total, ROWS);
   const lv: Level = {
     data, grid, start: { x: 0, y: 0 }, foes: [], props: [], signs: [], decor: [],
-    radio: [], checkpoints: [], arenas: [], boss: { id: 'valdemar', x: 0, y: 0 },
+    radio: [], checkpoints: [], autos: [], arenas: [], boss: { id: 'valdemar', x: 0, y: 0 },
   };
   // Na vertical a primeira seção fica embaixo e as outras são empilhadas para cima.
   let cursor = up ? total : 0;
@@ -96,9 +102,10 @@ export function compile(data: LevelData): Level {
     const at = s.checkpoint ?? auto;
     if (at) { lv.checkpoints.push(px(...at)); last = ox + at[0]; }
     if (s.arena) lv.arenas.push({
-      x: ox * TILE, w: s.size * TILE,
+      x: ox * TILE, y: oy * TILE, w: s.size * TILE, h: s.size * TILE,
       waves: s.arena.map(w => w.map(([kind, x, y, param = '']) => ({ kind, param, ...px(x, y) }))),
     });
+    if (s.auto) lv.autos.push({ x: ox * TILE, w: s.size * TILE, speed: s.auto });
     if (s.boss) lv.boss = { id: s.boss, ...px(0, 0) };
     if (zone === 0) lv.start = px(...data.start);
     if (!up) cursor += s.size;

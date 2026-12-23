@@ -1,6 +1,6 @@
 import { TILE } from './const';
 
-export const T = { EMPTY: 0, SOLID: 1, ONEWAY: 2, BELT_R: 3, BELT_L: 4, SPIKE: 5 } as const;
+export const T = { EMPTY: 0, SOLID: 1, ONEWAY: 2, BELT_R: 3, BELT_L: 4, SPIKE: 5, FAKE: 6 } as const;
 
 /** Corpo: x é o centro, y é a sola do pé. Facilita apoiar sprites de alturas diferentes no chão. */
 export interface Body {

@@ -70,6 +70,23 @@ export function addObjects(o: Sprites): void {
     o.set(`p_fan${f}`, new Pix(32, 14).box(0, 6, 32, 8, 'G', 'g', 'm').rect(14, 3, 4, 4, 'k').rect(f ? 2 : 9, 2, f ? 28 : 14, 2, 'l').rect(3, 9, 26, 1, 'k').rect(3, 11, 26, 1, 'k'));
   }
   o.set('p_cabecote', new Pix(32, 18).box(2, 2, 28, 12, 'G', 'g', 'm').rect(4, 4, 5, 6, 'c').rect(10, 4, 5, 6, 'p').rect(16, 4, 5, 6, 'y').rect(22, 4, 5, 6, 'M').rect(11, 14, 10, 3, 'k').outline());
+  // ---- armadilhas
+  o.set('p_tomada', new Pix(14, 14).box(1, 1, 12, 12, 'l', 'w', 'g').rect(4, 5, 2, 3, 'k').rect(8, 5, 2, 3, 'k').rect(6, 9, 2, 2, 'k').outline());
+  o.set('p_tampa', new Pix(24, 8).box(1, 1, 22, 6, 'm', 'G', 'k').rect(6, 3, 12, 2, 'k').rect(9, 3, 2, 2, 'c').rect(14, 3, 2, 2, 'c'));
+  o.set('p_bobina', new Pix(22, 20).rect(2, 3, 18, 14, 'w').rect(2, 3, 18, 3, 'l').rect(2, 13, 18, 4, 'g').ellipse(17, 10, 4, 7, 'l').ellipse(17, 10, 2, 3, 'T').line(4, 8, 13, 8, 'l').line(4, 11, 13, 11, 'l').outline());
+  o.set('p_racha', new Pix(16, 10).box(0, 0, 16, 9, 't', 'w', 'T').line(3, 0, 6, 4, 'D').line(6, 4, 4, 8, 'D').line(11, 0, 9, 5, 'D').line(9, 5, 13, 8, 'D'));
+  o.set('p_torreta', new Pix(24, 20).box(1, 2, 18, 16, 'G', 'g', 'm').rect(3, 4, 12, 3, 'w').rect(4, 9, 3, 3, 'r').rect(9, 9, 3, 3, 'r').line(3, 8, 7, 9, 'k').line(13, 8, 9, 9, 'k').rect(16, 10, 7, 5, 'k').rect(17, 11, 6, 3, 'o').rect(4, 14, 10, 2, 'k').outline());
+  o.set('p_gaveta', new Pix(8, 18).box(1, 1, 6, 16, 'g', 'w', 'G').rect(3, 6, 3, 6, 'k').rect(3, 6, 2, 5, 'y').outline());
+  o.set('p_garra', new Pix(26, 22).box(8, 1, 10, 8, 'G', 'g', 'm').rect(11, 3, 4, 3, 'r').line(9, 9, 3, 13, 'l', 3).line(3, 13, 7, 19, 'l', 3).line(16, 9, 22, 13, 'l', 3).line(22, 13, 18, 19, 'l', 3).outline());
+  for (const f of [0, 1]) {
+    const q = new Pix(30, 42).box(1, 1, 28, 41, 'T', 't', 'D');
+    if (f) q.rect(4, 4, 22, 38, 'k').rect(22, 4, 4, 38, 't').rect(6, 10, 14, 1, 'M'); else q.box(4, 4, 22, 37, 'H', 't', 'h').rect(8, 9, 14, 6, 'w').rect(9, 11, 12, 1, 'r').rect(9, 13, 8, 1, 'g').rect(21, 24, 3, 4, 'y');
+    o.set(`p_porta${f}`, q.outline());
+  }
+  o.set('p_forro', new Pix(34, 12).box(1, 1, 32, 9, 'l', 'w', 'g').rect(5, 4, 2, 2, 'g').rect(12, 6, 2, 1, 'g').rect(20, 4, 2, 2, 'g').rect(27, 6, 2, 1, 'g').outline());
+  o.set('p_laudos', new Pix(34, 18).box(3, 1, 28, 5, 'w', 'w', 'l').box(1, 6, 30, 5, 'w', 'w', 'g').box(4, 11, 28, 5, 'w', 'w', 'g').rect(6, 3, 14, 1, 'g').rect(4, 8, 18, 1, 'r').rect(8, 13, 16, 1, 'g').outline());
+  o.set('p_toner', new Pix(34, 16).box(2, 2, 30, 11, 'M', 'G', 'k').rect(5, 5, 8, 5, 'c').rect(14, 5, 8, 5, 'p').rect(23, 5, 6, 5, 'y').rect(12, 13, 10, 2, 'g').outline());
+  o.set('p_disquete', new Pix(18, 18).box(2, 2, 14, 14, 'y', 'w', 'Y').rect(5, 2, 7, 5, 'w').rect(9, 3, 2, 3, 'Y').rect(4, 9, 10, 7, 'w').rect(6, 11, 6, 1, 'o').rect(6, 13, 4, 1, 'o').outline());
   o.set('p_relogio', new Pix(18, 18).ellipse(9, 9, 7, 7, 'r').ellipse(9, 9, 5, 5, 'w').line(9, 9, 9, 5, 'k').line(9, 9, 12, 10, 'k').outline());
   for (const f of [0, 1]) o.set(`p_check${f}`, new Pix(26, 44).rect(4, 4, 3, 38, 'g').rect(4, 4, 1, 38, 'w').rect(2, 41, 8, 2, 'G').box(7, 5, 17, 13, f ? 'n' : 'G', f ? 'w' : 'g', f ? 'N' : 'm').mat(12, 8, f ? ['......w', '.....ww', 'w...ww.', 'ww.ww..', '.www...', '..w....'] : ['.www...', 'w...w..', '....w..', '..ww...', '.......', '..w....']).outline());
   o.set('ui_seta', new Pix(12, 12).mat(1, 1, ['....y.....', '....yy....', '....yyy...', 'yyyyyyyy..', 'yyyyyyyyy.', 'yyyyyyyy..', '....yyy...', '....yy....', '....y.....']).outline());

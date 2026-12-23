@@ -25,18 +25,33 @@ function input(act: number, k: number, wasHeld: boolean): Input {
 /** Caminho até avançar `ahead` pixels (ou chegar ao chefe). null = não existe. */
 /** Comando de um passo e, no fim de cada ação, onde o jogador deveria estar. */
 interface Move extends Input { x1?: number; y1?: number }
-export function plan(w: World, start: Player, ahead: number, limit = 400_000): Move[] | null {
+/** `safe` recusa caminhos em que uma armadilha acerta; `to` procura um ponto em vez de avançar. */
+export function plan(w: World, start: Player, ahead: number, { limit = 400_000, safe = false, to = null as { x: number; y: number } | null } = {}): Move[] | null {
   const up = w.vertical, saved = { tick: w.tick, god: w.god, hit: w.hitstop, stats: { ...w.run.stats }, shake: w.shakeAmt };
   w.god = true;
-  const prog = (p: Player): number => (up ? -p.y : p.x);
+  // Simular o futuro não pode atirar, chamar cliente nem fazer barulho no presente.
+  const real = { foeShot: w.foeShot, spawn: w.spawn, burst: w.burst, sfx: w.sfx };
+  const nada = (): never => undefined as never;
+  let hit = false;
+  const all = w.players, ouch = (): void => { hit = true; };
+  Object.assign(w, { foeShot: nada, spawn: nada, burst: nada, sfx: nada, ...(safe ? { hurtPlayer: ouch, snare: ouch } : {}) });
+  const prog = (p: Player): number => (to ? -Math.hypot(p.x - to.x, p.y - to.y) : up ? -p.y : p.x);
   const end = up ? -(w.level.boss.y + 15 * 16) : w.level.boss.x + 91;
-  const goal = Math.min(prog(start) + ahead, end);
+  const goal = to ? -14 : Math.min(prog(start) + ahead, end);
   const open: Node[][] = [];
   const base = prog(start);
   const push = (n: Node): void => { const b = Math.max(0, Math.floor((base + 700 - prog(n.p)) / 8)); (open[b] ??= []).push(n); };
   const seen = new Set<string>();
   push({ p: clone(start), tick: w.tick, from: null, act: 2 });
   let found: Node | null = null, count = 0;
+  // Um destino só serve se der para ficar parado nele um instante sem apanhar.
+  const calm = (from: Player, tick: number): boolean => {
+    const p = clone(from);
+    (w as { players: Player[] }).players = [p];
+    hit = false;
+    for (let k = 0; k < 24; k++) { w.tick = ++tick; for (const pr of w.props) pr.step(w); p.step(w, noInput()); }
+    return !hit && !p.dead && p.grounded;
+  };
   while (count < limit && !found) {
     const b = open.findIndex(q => q && q.length > 0);
     if (b < 0) break;
@@ -47,26 +62,32 @@ export function plan(w: World, start: Player, ahead: number, limit = 400_000): M
       const p = clone(n.p);
       let tick = n.tick;
       const held = ACTS[n.act][2];
+      hit = false;
+      if (safe) (w as { players: Player[] }).players = [p];
       for (let k = 0; k < HOLD; k++) {
         w.tick = ++tick;
         for (const pr of w.props) pr.step(w);
         p.step(w, input(act, k, held));
         if (up) p.x = Math.max(8, Math.min(472, p.x)); // mesma trava lateral da câmera
       }
-      if (p.dead || p.y > w.grid.rows * 16) continue;
+      if (hit || p.dead || p.y > w.grid.rows * 16) continue;
       const moving = w.props.some(q => { const s = q.surface ?? q.wind; return s && Math.abs(s.x + s.w / 2 - p.x) < 170 && Math.abs(s.y - p.y) < 190; });
-      const key = `${Math.round(p.x / 5)},${Math.round(p.y / 6)},${Math.sign(Math.round(p.vy))},${ACTS[act][2]},${p.slide > 0},${moving ? (tick >> 4) % 16 : 0}`;
+      const key = `${Math.round(p.x / 5)},${Math.round(p.y / 6)},${Math.sign(Math.round(p.vy))},${ACTS[act][2]},${p.slide > 0},${moving || safe ? (tick >> 4) % 16 : 0}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const m: Node = { p, tick, from: n, act };
-      if (p.grounded && prog(p) >= goal) { found = m; break; }
+      if ((p.grounded || to) && prog(p) >= goal && (!safe || calm(p, tick))) { found = m; break; }
       push(m);
     }
   }
+  // Devolve as peças do cenário ao presente antes de religar o dano.
+  w.tick = saved.tick;
+  for (const pr of w.props) pr.step(w);
+  Object.assign(w, real);
+  if (safe) { (w as { players: Player[] }).players = all; delete (w as Partial<World>).hurtPlayer; delete (w as Partial<World>).snare; }
   Object.assign(w, { tick: saved.tick, god: saved.god, hitstop: saved.hit, shakeAmt: saved.shake });
   Object.assign(w.run.stats, saved.stats);
   w.sounds.length = 0;
-  for (const pr of w.props) pr.step(w);
   if (!found) return null;
   const path: Node[] = [];
   for (let n: Node | null = found; n?.from; n = n.from) path.unshift(n);

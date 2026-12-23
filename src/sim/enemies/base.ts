@@ -10,6 +10,8 @@ export interface EnemyDef {
   /** Como se desfaz. Sem debris = não é inimigo (NPC, drone) e não morre com o "reiniciar". */
   debris?: 'pixel' | 'papel';
   fly?: boolean;
+  /** Nome do mini-chefe: ganha barra de vida e não cai com um golpe só. */
+  mini?: string;
   /** Encostar mata? Padrão: sim. */
   touch?: boolean;
   init?(e: Enemy, w: World): void;

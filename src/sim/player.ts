@@ -65,6 +65,7 @@ export class Player implements Body {
   parryT = 0;
   private slideDir = 1;
   private slideWait = 0;
+  private lowRoof = false;
   private carry: { x: number; y: number } | null = null;
   private coyote = 0;
   private jumpBuf = 0;
@@ -124,7 +125,7 @@ export class Player implements Body {
     this.vx += Math.max(-acc, Math.min(acc, want - this.vx));
     if (this.slide > 0) this.vx = this.slideDir * FEEL.slide;
 
-    if (flying) this.fly(w, i, lock, slow);
+    if (flying) { this.h = 14; this.fly(w, i, lock, slow); } // voa deitado: cabe nos vãos do deslize
     else this.jumpAndFall(w, i, slow);
     this.aim = this.pickAim(i, lock);
     this.setHurt();
@@ -205,11 +206,16 @@ export class Player implements Body {
 
   /** Bebe um energético: o novo sempre substitui o anterior, inclusive a ressaca. */
   drink(w: World, id: BuffId): void {
-    if (this.buff === 'asas' && id !== 'asas') this.glide = true;
+    if (this.buff === 'asas' && id !== 'asas') this.land(w);
     this.buff = id;
     this.buffT = ENERGY[id].steps;
     this.hang = 0;
     w.sfx(ENERGY[id].sfx);
+  }
+  /** Fim do voo. Dentro de um vão baixo, sai deslizando em vez de ficar entalado. */
+  private land(w: World): void {
+    this.glide = true;
+    if (this.under(w)) { this.slide = 1; this.slideDir = this.dir; } else this.h = 26;
   }
   private stepBuff(w: World): void {
     if (this.hang > 0) this.hang--;
@@ -219,7 +225,7 @@ export class Player implements Body {
     if (this.buffT === BUFF_WARN && this.buff === 'monstro') w.float('RESSACA CHEGANDO', this.x, this.y - 40);
     if (this.buffT > 0) { if (this.buffT <= BUFF_WARN && this.buffT % 30 === 0) w.sfx('tique'); return; }
     if (this.buff === 'monstro') this.hang = HANGOVER.steps;
-    if (this.buff === 'asas') this.glide = true;
+    if (this.buff === 'asas') this.land(w);
     this.buff = null;
     w.sfx('acaba');
   }
@@ -235,6 +241,7 @@ export class Player implements Body {
     if (this.wall) this.vx = 0;
     moveY(this, this.vy, w.grid, true);
     this.grounded = false;
+    this.lowRoof = this.under(w);
     this.y = Math.max(w.cam.y + 20 + this.h, Math.min(w.cam.y + VIEW_H - 8, this.y));
   }
   /** As asas acabaram em cima de um poço: elas ainda levam o Téo até o chão mais próximo. */
@@ -432,7 +439,10 @@ export class Player implements Body {
     this.out = false;
     this.hits = this.maxHits;
     this.invuln = FEEL.invuln;
-    this.place(this.safeX, this.safeY);
+    // Com a câmera andando, o último chão seguro pode já ter saído da tela: volta no meio dela.
+    if (w.auto) this.x = w.cam.x + 200;
+    const at = w.auto ? w.safeSpot(this) : { x: this.safeX, y: this.safeY };
+    this.place(at.x, at.y);
     this.grounded = true;
     w.sfx('renasce');
   }
@@ -445,7 +455,7 @@ export class Player implements Body {
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
     const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
     // Meia-volta mais espelho = de ponta-cabeça.
-    if (this.slide > 0) p.foot('teo_desliza', x, this.y, dir < 0);
+    if (this.slide > 0 || (this.h < 26 && this.lowRoof)) p.foot('teo_desliza', x, this.y, dir < 0);
     else if (this.flipped) p.sprite(FRAMES[UPSIDE[this.aim]][leg], x, this.y - this.h + 22, dir > 0, false, 1, Math.PI);
     else p.foot(FRAMES[this.aim][leg], x, this.y, dir < 0);
     if (this.parryT > 0) for (let k = 0; k < 6; k++) { const a = p.t * 0.4 + k * 1.05; p.rect(x + Math.cos(a) * 17 - 1, this.y - 14 + Math.sin(a) * 17 - 1, 3, 3, 0xff70c0); }

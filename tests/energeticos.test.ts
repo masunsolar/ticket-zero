@@ -97,13 +97,17 @@ describe('asas', () => {
       const lv = compile(d), w = new World(lv, newRun(DIFFICULTIES[1]), { god: true }), p = w.players[0];
       w.pickup(p, 'A');
       const up = d.dir === 'up';
+      let blocked = 0, far = 0, since = 0;
       for (let k = 0; k < 60 * 400 && w.state === 'play'; k++) {
         p.buffT = 500;
         if (w.arena) for (const e of w.enemies.items) if (e.active && e.arena) w.killEnemy(e);
-        const ty = 90 + 90 * Math.sin(k / 40);
-        w.step([up ? press({ y: -1, x: Math.sin(k / 50) > 0 ? 1 : -1 }) : press({ x: 1, y: p.y > ty + w.cam.y ? -1 : 1 })]);
+        // Parede na frente: procura o vão, uma vez embaixo e outra em cima.
+        if (p.wall) blocked = 60;
+        if (p.x > far) { far = p.x; since = k; } // recanto sem saída: dá ré por baixo
+        const ty = blocked-- > 0 ? (k % 480 < 240 ? 230 : 40) : 90 + 90 * Math.sin(k / 40);
+        w.step([up ? press({ y: -1, x: Math.sin(k / 50) > 0 ? 1 : -1 }) : press(k - since > 300 && k % 300 < 60 ? { x: -1, y: 1 } : { x: 1, y: p.y > ty + w.cam.y ? -1 : 1 })]);
       }
-      expect([w.state, w.checkpoint], `fase ${n + 1}`).toEqual(['boss', lv.checkpoints.length - 1]);
+      expect([w.state, w.checkpoint], `fase ${n + 1} x=${p.x / 16} y=${p.y / 16}`).toEqual(['boss', lv.checkpoints.length - 1]);
     });
   });
 });

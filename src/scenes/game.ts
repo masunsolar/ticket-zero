@@ -93,8 +93,9 @@ export class GameScene extends Phaser.Scene {
       if (t === T.ONEWAY) i = g.at(c - 1, r) !== t ? TILES.platL : g.at(c + 1, r) !== t ? TILES.platR : TILES.plat;
       else if ((t === T.BELT_L || t === T.BELT_R) && !isSolid(g.at(c, r - 1))) i = TILES.belt;
       else if (t === T.SPIKE) i = TILES.spike;
+      else if (t === T.FAKE) i = TILES.fake;
       else if (isSolid(t)) {
-        const open = r > 0 && !isSolid(g.at(c, r - 1));
+        const open = r > 0 && !isSolid(g.at(c, r - 1)) && g.at(c, r - 1) !== T.FAKE;
         i = !open ? ((c * 7 + r * 13) % 5 === 0 ? TILES.body2 : TILES.body) : !isSolid(g.at(c - 1, r)) ? TILES.topL : !isSolid(g.at(c + 1, r)) ? TILES.topR : TILES.top;
       }
       if (this.painted[r * g.cols + c] === i) continue; // repintar no meio da luta sai barato
@@ -275,10 +276,13 @@ export class GameScene extends Phaser.Scene {
       p.left(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 312, 2, hot && p.t % 30 < 15 ? 0xff5050 : 0xf4f4f0);
     }
     if (w.arena && !this.pauseMenu && !this.over) {
-      p.panel(180, 24, 120, 26, 0x181420);
-      p.text('ATENDA A FILA', 240, 32, 0xff7070);
-      p.text(`SENHAS: ${w.arena.left}`, 240, 43, 0xfff27a);
+      const e = w.enemies.items.find(q => q.active && q.def.mini);
+      p.panel(150, 24, 180, 26, 0x181420);
+      p.text(e?.def.mini ?? 'ATENDA A FILA', 240, 32, 0xff7070);
+      if (e) { p.rect(160, 41, 160, 5, 0x4a4460); p.rect(160, 41, 160 * Math.max(0, e.hp / Math.round(e.def.hp * r.diff.bossHp)), 5, 0xf08a30); }
+      else p.text(`SENHAS: ${w.arena.left}`, 240, 43, 0xfff27a);
     }
+    if (w.auto && !this.pauseMenu && !this.over && p.t % 30 < 20) for (let i = 0; i < 4; i++) p.sprite('ui_seta', 8, 70 + i * 40);
     // Textos ficam numa camada acima dos painéis: com um menu aberto, o resto sai da tela.
     const menu = this.pauseMenu || this.over || this.debug?.open;
     if (w.radio && !menu && !w.players[0].flipped) this.drawRadio(p);

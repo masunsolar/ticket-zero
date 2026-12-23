@@ -1,5 +1,6 @@
 import { TILE } from './const';
 import type { PropSpec } from './level';
+import { makeTrap } from './traps';
 import type { Painter } from './types';
 import type { World } from './world';
 
@@ -70,6 +71,7 @@ export function makeProp(s: PropSpec): Prop {
           // 45 passos de aviso, desce em 6, segura 25, sobe devagar.
           const k = c - 45;
           ext = k < 0 ? 0 : k < 6 ? k / 6 : k < 31 ? 1 : Math.max(0, 1 - (k - 31) / 50);
+          if (c === 0 && inView(w, x, x + 32)) w.sfx('aviso');
           if (k === 6 && inView(w, x, x + 32)) { w.sfx('prensa'); w.shake(2); }
           if (ext > 0.15 && k < 50) w.hurtRect(x + 3, y, 26, 8 + ext * len - 2);
         },
@@ -90,6 +92,7 @@ export function makeProp(s: PropSpec): Prop {
       return {
         step(w) {
           c = (w.tick + phase) % s.period;
+          if (c === Math.ceil(s.period * 0.55) - 40 && inView(w, x, x + wpx) && Math.abs(y - w.cam.y - 135) < 160) w.sfx('aviso');
           if (on()) {
             w.hurtRect(x + 2, y - 7, wpx - 4, 9);
             if (c % 30 === 0 && inView(w, x, x + wpx) && Math.abs(y - w.cam.y - 135) < 160) w.sfx('choque');
@@ -98,6 +101,7 @@ export function makeProp(s: PropSpec): Prop {
         draw(p, w) {
           if (!inView(w, x, x + wpx)) return;
           const warn = !on() && c > s.period * 0.55 - 40;
+          for (let i = 0; i < wpx; i += 32) p.sprite('p_tomada', x + i + 16, y + 9);
           p.rect(x, y - 1, wpx, 2, on() ? 0xfff27a : warn && c % 8 < 4 ? 0xff8a30 : 0x3a5068);
           if (on()) for (let i = 0; i < wpx; i += 16) p.foot(c % 6 < 3 ? 'p_raio0' : 'p_raio1', x + i + 8, y);
           else if (warn) for (let i = 0; i < wpx; i += 16) p.rect(x + i + ((c * 7) % 16), y - 4, 1, 2, 0xfff27a);
@@ -140,6 +144,7 @@ export function makeProp(s: PropSpec): Prop {
           c = w.tick % s.period;
           const lap = Math.floor(w.tick / s.period);
           const at = (n: number): number => x + ((n * 5) % 7) / 6 * span;
+          if (c === Math.ceil(s.period * 0.4) && inView(w, hx, hx)) w.sfx('aviso');
           const k = Math.min(1, c / (s.period * 0.4));
           hx = at(lap) + (at(lap + 1) - at(lap)) * k;
           if (c > s.period * 0.75) {
@@ -172,5 +177,6 @@ export function makeProp(s: PropSpec): Prop {
         draw(p) { if (!taken) p.sprite('p_relogio', x, y + Math.sin(p.t * 0.08) * 2); },
       };
     }
+    default: return makeTrap(s);
   }
 }
