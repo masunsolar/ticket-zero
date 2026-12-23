@@ -127,6 +127,40 @@ describe('armas', () => {
   });
 });
 
+describe('café e crachá', () => {
+  it('café absorve um toque só, sem perder vida nem arma, e não acumula', () => {
+    const w = world(); run(w, 70);
+    const p = w.players[0]; p.s.weapon = 'S';
+    w.pickup(p, 'C'); w.pickup(p, 'C');
+    w.hurtPlayer(p); w.hurtPlayer(p); // o segundo cai na invencibilidade breve
+    expect(p.alive).toBe(true);
+    expect(p.s).toMatchObject({ lives: 3, weapon: 'S', cafe: false });
+    run(w, 100); w.hurtPlayer(p);
+    expect(p.alive).toBe(false);
+  });
+  it('no Estagiário o café soma com o toque extra', () => {
+    const w = world(0); run(w, 70);
+    const p = w.players[0]; w.pickup(p, 'C');
+    for (let k = 0; k < 2; k++) { w.hurtPlayer(p); run(w, 100); }
+    expect(p.alive).toBe(true);
+    w.hurtPlayer(p);
+    expect(p.alive).toBe(false);
+  });
+  it('café não salva de queda, e a queda o derrama', () => {
+    const w = world(); run(w, 70);
+    const p = w.players[0]; w.pickup(p, 'C'); p.kill(w);
+    expect(p.s).toMatchObject({ lives: 2, cafe: false });
+  });
+  it('crachá dá uma vida e mantém a arma', () => {
+    const w = world(); w.players[0].s.weapon = 'L'; w.pickup(w.players[0], 'V');
+    expect(w.players[0].s).toMatchObject({ lives: 4, weapon: 'L' });
+  });
+  it('toda fase tem café; o crachá só aparece em três', () => {
+    const has = (id: string): number => LEVELS.filter(l => compile(l).foes.some(f => f.kind === 'drone' && f.param === id)).length;
+    expect([has('C'), has('V')]).toEqual([5, 3]);
+  });
+});
+
 describe('mouse e especial', () => {
   it('o tiro vai em linha reta até o cursor, em qualquer ângulo', () => {
     for (const [mx, my] of [[300, 60], [20, 150], [70, 30]]) {

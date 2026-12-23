@@ -1,5 +1,5 @@
 export type WeaponId = 'G' | 'M' | 'S' | 'L' | 'F';
-export type ItemId = WeaponId | 'R';
+export type ItemId = WeaponId | 'R' | 'C' | 'V'; // R limpa a tela, C é o café e V o crachá (vida)
 export type Who = 'teo' | 'duda' | 'kaua' | 'mae' | 'valdemar' | 'prazo' | 'cliente';
 
 /** Estado dos comandos em um passo. x e y valem -1, 0 ou 1 (y positivo = baixo). */
@@ -55,8 +55,8 @@ export interface Run {
   score: number;
   continues: number;
   konami: boolean;
-  /** charge: barra do especial, de 0 a 100. */
-  players: { lives: number; weapon: WeaponId; charge: number }[];
+  /** charge: barra do especial, de 0 a 100. cafe: absorve um toque. */
+  players: { lives: number; weapon: WeaponId; charge: number; cafe: boolean }[];
   stats: { kills: number; shots: number; hits: number; deaths: number; steps: number; continues: number };
 }
 

@@ -222,6 +222,14 @@ export class Player implements Body {
   /** Um toque inimigo. Só o Estagiário aguenta mais de um. */
   touch(w: World): void {
     if (!this.alive || this.invuln > 0) return;
+    if (this.s.cafe) {
+      this.s.cafe = false;
+      this.invuln = 90;
+      w.sfx('dano');
+      w.shake(3);
+      w.float('CAFÉ DERRAMADO!', this.x, this.y - 40);
+      return;
+    }
     if (--this.hits > 0) {
       this.invuln = 90;
       w.sfx('dano');
@@ -239,6 +247,7 @@ export class Player implements Body {
     this.clingers = 0;
     this.ride = null;
     this.special = null;
+    this.s.cafe = false;
     this.s.lives--;
     this.s.weapon = 'G';
     w.run.stats.deaths++;
@@ -274,6 +283,8 @@ export class Player implements Body {
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
     const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
     p.foot(FRAMES[this.aim][leg], this.x, this.y, this.dir < 0);
-    if (this.hits > 1) p.sprite('ui_cafe', this.x - this.dir * 12, this.y - 34 + Math.sin(p.t * 0.1) * 2);
+    // Uma xícara flutuando para cada toque extra (o do Estagiário e o do power-up).
+    const cups = this.hits - 1 + (this.s.cafe ? 1 : 0);
+    for (let k = 0; k < cups; k++) p.sprite('ui_cafe', this.x - this.dir * (12 + k * 11), this.y - 34 + Math.sin(p.t * 0.1 + k) * 2);
   }
 }

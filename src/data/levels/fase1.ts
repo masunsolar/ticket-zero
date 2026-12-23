@@ -56,7 +56,7 @@ export const fase1: LevelData = {
     { // Kauã
       size: 32,
       tiles: [['#', 0, 14, 32, 3], ['=', 10, 11, 4], ['=', 16, 8, 4], ['=', 22, 11, 4]],
-      foes: [['kaua', 17, 14, 'cabo'], ['perguntinha', 26, 14], ['perguntinha', 30, 14], ['naomexi', 24, 11], ['offline', 29, 14]],
+      foes: [['drone', 6, 6, 'C'], ['kaua', 17, 14, 'cabo'], ['perguntinha', 26, 14], ['perguntinha', 30, 14], ['naomexi', 24, 11], ['offline', 29, 14]],
       decor: [['d_mesa2', 5, 14], ['d_cartaz', 8, 10], ['d_bebedouro', 13, 14], ['d_janela', 18, 7], ['d_estante', 26, 14]],
       radio: [[4, 'duda', 'O KAUÃ DISSE QUE VAI AJUDAR. SINTO MUITO.'], [22, 'duda', 'IMPRESSORA OFFLINE NÃO SENTE TIRO. ESPERA ELA ACORDAR.']],
     },

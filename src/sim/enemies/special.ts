@@ -1,8 +1,8 @@
 import type { ItemId } from '../types';
+import { DROPS } from '../weapons';
 import { frames, runFrame, type EnemyDef } from './base';
 
 const KAUA = frames('kaua_r', 8);
-const RANDOM: ItemId[] = ['M', 'S', 'L', 'F'];
 
 /** Drone de entrega: atravessa a tela em onda e solta a arma quando atingido. */
 export const drone: EnemyDef = {
@@ -56,7 +56,7 @@ export const kaua: EnemyDef = {
       if (e.vx === 0 || e.wall || e.t > 200) { e.vx = 0; e.go(1); w.say('kaua', h.say); }
     } else if (e.state === 1) {
       if (e.t === 70) { h.act(w, e.x, e.y); w.sfx('erro'); w.shake(2); }
-      if (e.t === 100) { w.say('kaua', h.after); w.dropItem(w.rng.pick(RANDOM), e.x, e.y - 16); }
+      if (e.t === 100) { w.say('kaua', h.after); w.dropItem(w.rng.pick(DROPS), e.x, e.y - 16); }
       if (e.t > 130) e.go(2);
     } else {
       e.dir = 1;

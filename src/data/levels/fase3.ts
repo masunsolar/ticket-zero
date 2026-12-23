@@ -26,7 +26,7 @@ export const fase3: LevelData = {
       size: 20,
       tiles: [['=', 19, 18, 7], ['#', 24, 16, 6], ['=', 14, 7, 9], ['#', 0, 7, 5], ['=', 6, 4, 6], ['=', 13, 1, 7]],
       props: [{ t: 'fan', x: 24, y: 7, w: 4, h: 9, fy: -0.5 }, { t: 'shock', x: 14, y: 7, w: 4, period: 200 }],
-      foes: [['naomexi', 16, 7], ['offline', 2.5, 7], ['perguntinha', 18, 1]],
+      foes: [['drone', 8, 10, 'C'], ['naomexi', 16, 7], ['offline', 2.5, 7], ['perguntinha', 18, 1]],
       radio: [[17, 'duda', 'VENTILADOR INDUSTRIAL. ENTRA NA COLUNA DE AR QUE ELE TE LEVA.']],
       signs: [[19, 13, 'O VENTO EMPURRA\nPARA CIMA →']],
     },

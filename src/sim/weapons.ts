@@ -1,5 +1,8 @@
 import type { World } from './world';
-import type { WeaponId } from './types';
+import type { ItemId, WeaponId } from './types';
+
+/** O que o Kauã e os drones de chefe podem soltar. R e V ficam só em pontos escolhidos das fases. */
+export const DROPS: ItemId[] = ['M', 'S', 'L', 'F', 'C'];
 
 export interface Shot { x: number; y: number; dx: number; dy: number }
 export interface Weapon {

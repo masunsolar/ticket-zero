@@ -49,6 +49,17 @@ node tests/navegador.mjs
 - No celular, os botões aparecem no primeiro toque na tela. Use deitado.
 - **F3** mostra FPS, hitboxes e contagem de objetos. Na tela de título, um código antigo ainda vale.
 
+## Itens
+
+Derrube os drones para pegar o que eles carregam. O Kauã também solta itens.
+
+| Letra | Item | Efeito |
+|---|---|---|
+| M, S, L, F | Armas | Teclado Mecânico, Ar Comprimido, Laser e Format C: |
+| C | Café | Absorve um toque. Não protege de quedas |
+| V | Crachá | Mais uma vida (fases 2, 4 e 5) |
+| R | Já tentou reiniciar? | Limpa a tela (fase 5) |
+
 ## Arquitetura
 
 O jogo tem duas metades, e a dependência só vai em um sentido:

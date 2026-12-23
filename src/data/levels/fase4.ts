@@ -31,7 +31,7 @@ export const fase4: LevelData = {
       size: 30,
       tiles: [['#', 0, 14, 12, 3], ['#', 20, 14, 10, 3], ['=', 21, 11, 4]],
       props: [{ t: 'mover', x: 12, y: 13, w: 2, dx: 2, period: 150, skin: 'cadeira' }, { t: 'mover', x: 16, y: 12, w: 2, dx: 2, period: 150, phase: 75, skin: 'cadeira' }, { t: 'clock', x: 23, y: 9 }],
-      foes: [['kaua', 10, 14, 'prazo'], ['perguntinha', 24, 14], ['perguntinha', 27, 14], ['offline', 28, 14]],
+      foes: [['kaua', 10, 14, 'prazo'], ['perguntinha', 24, 14], ['perguntinha', 27, 14], ['offline', 28, 14], ['drone', 18, 6, 'C']],
       decor: [['d_planta', 3, 14], ['d_quadro', 5, 8]],
       radio: [[2, 'duda', 'O KAUÃ ENTROU NA REUNIÃO. ELE NÃO FOI CONVIDADO. NEM VOCÊ.']],
     },
@@ -54,7 +54,7 @@ export const fase4: LevelData = {
         { t: 'mover', x: 19.5, y: 11, w: 2, dx: 3, period: 170, skin: 'cadeira' }, { t: 'mover', x: 29, y: 10, w: 2, dx: 2, dy: 2.5, period: 200, skin: 'cadeira' },
         { t: 'clock', x: 17, y: 8 }, { t: 'clock', x: 27, y: 6 },
       ],
-      foes: [['foto', 17, 11], ['jato', 27.5, 9], ['drone', 8, 4, 'L'], ['urgente', 35, 14]],
+      foes: [['foto', 17, 11], ['jato', 27.5, 9], ['drone', 8, 4, 'L'], ['drone', 24, 5, 'V'], ['urgente', 35, 14]],
     },
     {
       size: 18, checkpoint: [9, 14], tiles: [['#', 0, 14, 18, 3]],

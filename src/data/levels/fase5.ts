@@ -31,7 +31,7 @@ export const fase5: LevelData = {
     { // Kauã imprime tudo
       size: 32,
       tiles: [['#', 0, 14, 32, 3], ['=', 7, 11, 5], ['=', 15, 8, 5], ['=', 22, 11, 5]],
-      foes: [['kaua', 14, 14, 'imprimir'], ['perguntinha', 24, 14], ['matricial', 28, 14], ['jato', 17.5, 8]],
+      foes: [['kaua', 14, 14, 'imprimir'], ['perguntinha', 24, 14], ['matricial', 28, 14], ['jato', 17.5, 8], ['drone', 6, 6, 'C']],
       decor: [['d_cartucho', 4, 14], ['d_cartucho2', 12, 14], ['d_rolo', 20, 6]],
       radio: [[2, 'duda', 'COMO O KAUÃ ENTROU AÍ DENTRO? NÃO RESPONDE. NÃO QUERO SABER.']],
     },
@@ -50,7 +50,7 @@ export const fase5: LevelData = {
       size: 38, checkpoint: [2, 14],
       tiles: [['#', 0, 14, 5, 3], ['#', 15, 14, 9, 3], ['#', 13, 0, 13, 4], ['#', 34, 14, 4, 3]],
       props: [{ t: 'sheet', x: 6, y: 13, w: 3, period: 200 }, { t: 'sheet', x: 10.5, y: 12, w: 4, period: 200, phase: 170 }, { t: 'head', x: 16, y: 4.5, w: 7, len: 9.5, period: 140 }, { t: 'mover', x: 25, y: 13, w: 3, dx: 5, period: 220, skin: 'papel' }],
-      foes: [['foto', 22, 14], ['drone', 10, 6, 'S'], ['urgente', 36, 14]],
+      foes: [['foto', 22, 14], ['drone', 10, 6, 'S'], ['drone', 27, 6, 'V'], ['urgente', 36, 14]],
     },
     {
       size: 18, checkpoint: [9, 14], tiles: [['#', 0, 14, 18, 3]],

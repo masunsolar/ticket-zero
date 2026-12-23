@@ -72,6 +72,8 @@ export function addObjects(o: Sprites): void {
   o.set('p_relogio', new Pix(18, 18).ellipse(9, 9, 7, 7, 'r').ellipse(9, 9, 5, 5, 'w').line(9, 9, 9, 5, 'k').line(9, 9, 12, 10, 'k').outline());
   for (const f of [0, 1]) o.set(`p_check${f}`, new Pix(26, 44).rect(4, 4, 3, 38, 'g').rect(4, 4, 1, 38, 'w').rect(2, 41, 8, 2, 'G').box(7, 5, 17, 13, f ? 'n' : 'G', f ? 'w' : 'g', f ? 'N' : 'm').mat(12, 8, f ? ['......w', '.....ww', 'w...ww.', 'ww.ww..', '.www...', '..w....'] : ['.www...', 'w...w..', '....w..', '..ww...', '.......', '..w....']).outline());
   o.set('ui_seta', new Pix(12, 12).mat(1, 1, ['....y.....', '....yy....', '....yyy...', 'yyyyyyyy..', 'yyyyyyyyy.', 'yyyyyyyy..', '....yyy...', '....yy....', '....y.....']).outline());
+  o.set('i_C', new Pix(20, 16).ellipse(9, 14, 8, 1, 'l').rect(4, 5, 10, 8, 'w').rect(4, 5, 10, 2, 'h').rect(4, 7, 2, 6, 'l').rect(14, 7, 3, 1, 'l').rect(16, 8, 1, 2, 'l').rect(14, 10, 3, 1, 'l').set(7, 1, 'l').set(6, 2, 'l').set(7, 3, 'l').set(11, 1, 'l').set(10, 2, 'l').set(11, 3, 'l').outline());
+  o.set('i_V', new Pix(16, 20).line(4, 1, 7, 5, 'b').line(11, 1, 8, 5, 'b').rect(6, 5, 4, 2, 'g').box(2, 7, 12, 12, 'w', 'w', 'l').rect(2, 7, 12, 2, 'r').rect(4, 10, 4, 4, 's').rect(4, 10, 4, 1, 'h').rect(3, 14, 6, 2, 'b').rect(10, 11, 3, 1, 'G').rect(10, 13, 3, 1, 'G').rect(4, 17, 8, 1, 'G').outline());
   o.set('ui_cafe', new Pix(10, 10).rect(1, 3, 6, 6, 'w').rect(2, 3, 4, 1, 'h').rect(7, 4, 2, 3, 'l').set(3, 1, 'l').set(5, 1, 'l').outline());
   o.set('ui_vida', new Pix(12, 12).mat(1, 1, ['..hhhhhh..', '.hHHHhhhh.', 'hHhhhhhhhh', 'hhGGhhsshs', 'hGggGsswks', 'hGggGsswks', '.hGGssssss', '..GssssssS', '..gGGggSS.', '...sssS...']).outline());
   o.set('px', new Pix(4, 4).rect(0, 0, 4, 4, 0xffffff));

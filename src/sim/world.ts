@@ -6,7 +6,7 @@ import { Pool } from './pool';
 import { makeProp, type Prop, type Surface } from './props';
 import { Rng } from './rng';
 import { FOE_SHOTS, type FoeShot } from './shots';
-import { PLAYER_SHOTS, WEAPONS, type PlayerShot } from './weapons';
+import { DROPS, PLAYER_SHOTS, WEAPONS, type PlayerShot } from './weapons';
 import { ENEMIES, Enemy, type EnemyKind } from './enemies';
 import { makeBoss, type Boss } from './bosses';
 import type { Input, ItemId, Painter, RadioLine, Run, Who } from './types';
@@ -33,7 +33,6 @@ const COLORS: Record<Debris, number[]> = {
   faisca: [0xfff27a, 0xffb030, 0xffffff],
   fumaca: [0x9aa0ae, 0x5b6070, 0xd8dce8],
 };
-const WEAPON_DROPS: ItemId[] = ['M', 'S', 'L', 'F'];
 
 export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean }
 
@@ -418,7 +417,7 @@ export class World {
     if (this.state === 'clear') { this.clearT++; b.dyingStep(this); return; }
     b.tick(this);
     // Nunca deixa a luta sem alternativa: um drone de arma passa de tempos em tempos.
-    if (++this.bossDrone % 1100 === 300) this.spawn('drone', this.cam.x - 10, this.cam.y + 60, this.rng.pick(WEAPON_DROPS));
+    if (++this.bossDrone % 1100 === 300) this.spawn('drone', this.cam.x - 10, this.cam.y + 60, this.rng.pick(DROPS));
     for (const box of b.boxes)
       if (box.on && box.touch) for (const p of this.players) if (p.alive && overlap(p.hurt, box)) this.hurtPlayer(p);
     if (b.hp <= 0) {
@@ -545,6 +544,8 @@ export class World {
     this.sfx('item');
     this.addScore(500);
     if (id === 'R') { this.reboot(); return; }
+    if (id === 'C') { p.s.cafe = true; this.float('CAFÉ: AGUENTA 1 TOQUE', p.x, p.y - 40); return; }
+    if (id === 'V') { p.s.lives++; this.sfx('vida'); this.float('CRACHÁ: +1 VIDA', p.x, p.y - 40); return; }
     p.s.weapon = id;
     this.float(WEAPONS[id].name, p.x, p.y - 40);
   }
@@ -600,6 +601,6 @@ export class World {
     for (const f of this.floats.items) if (f.active) p.text(f.text, f.x, f.y, 0xfff27a);
   }
 }
-const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R' };
+const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R', C: 'i_C', V: 'i_V' };
 
 export { ENEMIES };
