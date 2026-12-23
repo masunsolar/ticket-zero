@@ -1,4 +1,5 @@
 import { TILE, VIEW_H } from './const';
+import { RITMO } from '../data/ritmo';
 import { Grid, T } from './physics';
 import type { Who } from './types';
 import type { EnemyKind } from './enemies';
@@ -77,6 +78,7 @@ export function compile(data: LevelData): Level {
   };
   // Na vertical a primeira seção fica embaixo e as outras são empilhadas para cima.
   let cursor = up ? total : 0;
+  let last = data.start[0]; // coluna do último checkpoint
   data.sections.forEach((s, zone) => {
     if (up) cursor -= s.size;
     const ox = up ? 0 : cursor;
@@ -89,7 +91,10 @@ export function compile(data: LevelData): Level {
     for (const [x, y, text] of s.signs ?? []) lv.signs.push({ text, ...px(x, y) });
     for (const [frame, x, y] of s.decor ?? []) lv.decor.push({ frame, ...px(x, y) });
     for (const [at, who, text] of s.radio ?? []) lv.radio.push({ who, text, at: (at + (up ? oy : ox)) * TILE });
-    if (s.checkpoint) lv.checkpoints.push(px(...s.checkpoint));
+    // Trecho comprido demais sem checkpoint próprio: usa o primeiro pedaço de chão calmo da seção.
+    const auto = !up && !s.checkpoint && !s.boss ? calmSpot(s, grid, ox, last + RITMO.checkpoint) : null;
+    const at = s.checkpoint ?? auto;
+    if (at) { lv.checkpoints.push(px(...at)); last = ox + at[0]; }
     if (s.arena) lv.arenas.push({
       x: ox * TILE, w: s.size * TILE,
       waves: s.arena.map(w => w.map(([kind, x, y, param = '']) => ({ kind, param, ...px(x, y) }))),
@@ -99,6 +104,17 @@ export function compile(data: LevelData): Level {
     if (!up) cursor += s.size;
   });
   return lv;
+}
+
+/** Primeiro ponto da seção, a partir da coluna `from`, com três blocos de chão firme e sem peça perigosa por perto. */
+function calmSpot(s: Section, g: Grid, ox: number, from: number): [number, number] | null {
+  // Numa fila travada o checkpoint tem de ficar na entrada, senão renascer pularia a fila.
+  for (let c = 2; c < (s.arena ? 3 : s.size - 3); c++) {
+    if (ox + c < from) continue;
+    const firm = [-1, 0, 1].every(d => g.at(ox + c + d, 14) === T.SOLID && g.at(ox + c + d, 13) === T.EMPTY && g.at(ox + c + d, 12) === T.EMPTY);
+    if (firm && (s.props ?? []).every(p => c < p.x - 4 || c > p.x + ('w' in p ? p.w ?? 1 : 1) + 4)) return [c, 14];
+  }
+  return null;
 }
 
 export const VIEW_COLS = 30;

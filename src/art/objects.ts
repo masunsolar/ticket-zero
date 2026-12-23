@@ -36,6 +36,7 @@ export function addObjects(o: Sprites): void {
   o.set('b_format', new Pix(16, 16).box(2, 2, 12, 12, 'j', 'b', 'J').rect(5, 2, 6, 4, 'l').rect(8, 3, 2, 2, 'k').rect(4, 8, 8, 5, 'w').rect(5, 9, 6, 1, 'r').rect(5, 11, 4, 1, 'g').outline());
   o.set('e_tinta', new Pix(11, 11).ellipse(5, 5, 4, 4, 'p').rect(3, 3, 2, 2, 'w').set(8, 8, 'P').outline('V'));
   o.set('e_flash', new Pix(15, 15).line(7, 0, 7, 14, 'y').line(0, 7, 14, 7, 'y').line(3, 3, 11, 11, 'y').line(11, 3, 3, 11, 'y').ellipse(7, 7, 3, 3, 'w'));
+  o.set('e_rosa', new Pix(18, 18).ellipse(9, 9, 7, 7, 0xff70c0).ellipse(9, 9, 5, 5, 0xffc0e8).rect(5, 6, 8, 2, 'P').rect(5, 6, 2, 4, 'P').rect(11, 6, 2, 4, 'P').rect(7, 10, 4, 3, 'P').set(6, 4, 'w').outline(0x8a1a5a));
   o.set('e_pino', new Pix(11, 5).rect(1, 1, 9, 3, 'o').rect(1, 1, 9, 1, 'y'));
   o.set('e_papel', new Pix(13, 11).rect(1, 1, 11, 9, 'w').rect(3, 3, 7, 1, 'g').rect(3, 5, 7, 1, 'g').rect(3, 7, 4, 1, 'r').outline('m'));
   o.set('e_notebook', new Pix(20, 15).box(3, 1, 14, 9, 'G', 'g', 'm').rect(5, 3, 10, 5, 'b').rect(6, 4, 4, 1, 'w').rect(1, 10, 18, 3, 'g').rect(4, 11, 12, 1, 'k').outline());

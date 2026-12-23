@@ -1,5 +1,5 @@
 import type { SongId } from '../../audio/songs';
-import type { LevelData } from '../../sim/level';
+import { compile, type LevelData } from '../../sim/level';
 import { clicador, gestora, minutinho, urgencia } from './clientes';
 import { fase1 } from './fase1';
 import { fase2 } from './fase2';
@@ -21,4 +21,4 @@ export const LEVELS: Stage[] = [
 /** Primeira e última fase do capítulo dos clientes, que também formam o modo Chefes. */
 export const CLIENTS: readonly [first: number, last: number] = [4, 7];
 /** Checkpoint da antessala do chefe. */
-export const bossDoor = (n: number): number => LEVELS[n].sections.filter(s => s.checkpoint).length - 1;
+export const bossDoor = (n: number): number => compile(LEVELS[n]).checkpoints.length - 1;

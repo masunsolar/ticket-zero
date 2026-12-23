@@ -36,6 +36,8 @@ export class Enemy implements Body {
   touch = true;
   shootable = true;
   arena = false;
+  /** Passos até deixar de ser só um aviso piscando (inimigo que nasce dentro da tela). */
+  born = 0;
   /** Passos desde o nascimento, passos no estado atual e estado. */
   age = 0; t = 0; state = 0;
   /** Números livres para cada comportamento. */
@@ -48,7 +50,7 @@ export class Enemy implements Body {
     this.x = this.px = x; this.y = this.py = y;
     this.vx = this.vy = 0; this.w = d.w; this.h = d.h; this.hp = d.hp;
     this.grounded = false; this.wall = 0; this.dir = 1; this.flash = 0;
-    this.touch = d.touch ?? true; this.shootable = d.debris !== undefined; this.arena = false;
+    this.touch = d.touch ?? true; this.shootable = d.debris !== undefined; this.arena = false; this.born = 0;
     this.age = this.t = this.state = this.a = this.b = 0;
   }
 

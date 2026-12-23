@@ -96,6 +96,9 @@ function prone(l: Look): Pix {
 }
 
 export function addPeople(out: Sprites): void {
+  const t = LOOKS.teo, d = new Pix(W, 18);
+  d.line(18, 12, 32, 13, t.pants, 4).line(18, 14, 28, 15, t.pantsShade, 3).rect(32, 11, 3, 5, t.shoe).rect(9, 7, 11, 8, t.shirt).rect(9, 13, 11, 2, t.shade).line(11, 13, 5, 15, t.skin, 2).mat(8, 0, HEADS.teo).mat(20, 7, GUN_H);
+  out.set('teo_desliza', d.outline());
   for (const who of ['teo', 'duda'] as const) {
     const l = LOOKS[who];
     for (const leg of LEGS) {

@@ -19,4 +19,11 @@ export const FEEL = {
   buffer: 8,
   invuln: 150,
   belt: 0.8,
+  /** Deslize: velocidade, duração e espera até o próximo. */
+  slide: 3.4,
+  slideSteps: 26,
+  slideWait: 14,
+  /** Passos em que o parry vale depois de apertar pulo no ar, e o impulso que ele dá. */
+  parry: 12,
+  parryJump: 4.8,
 };

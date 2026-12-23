@@ -9,7 +9,7 @@ import type { World } from '../src/sim/world';
 interface Node { p: Player; tick: number; from: Node | null; act: number }
 const HOLD = 8;
 // [x, y, pulo]
-const ACTS: [number, number, boolean][] = [[1, 0, false], [1, 0, true], [0, 0, false], [0, 0, true], [-1, 0, true], [-1, 0, false], [0, 1, true]];
+const ACTS: [number, number, boolean][] = [[1, 0, false], [1, 0, true], [0, 0, false], [0, 0, true], [-1, 0, true], [-1, 0, false], [0, 1, true], [1, 1, true], [-1, 1, true]];
 
 function clone(p: Player): Player {
   const c = Object.assign(Object.create(Player.prototype) as Player, p);
@@ -55,7 +55,7 @@ export function plan(w: World, start: Player, ahead: number, limit = 400_000): M
       }
       if (p.dead || p.y > w.grid.rows * 16) continue;
       const moving = w.props.some(q => { const s = q.surface ?? q.wind; return s && Math.abs(s.x + s.w / 2 - p.x) < 170 && Math.abs(s.y - p.y) < 190; });
-      const key = `${Math.round(p.x / 5)},${Math.round(p.y / 6)},${Math.sign(Math.round(p.vy))},${ACTS[act][2]},${moving ? (tick >> 4) % 16 : 0}`;
+      const key = `${Math.round(p.x / 5)},${Math.round(p.y / 6)},${Math.sign(Math.round(p.vy))},${ACTS[act][2]},${p.slide > 0},${moving ? (tick >> 4) % 16 : 0}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const m: Node = { p, tick, from: n, act };
@@ -84,6 +84,7 @@ export class Bot {
     const p = w.players[0];
     if (!p.alive || w.state === 'clear' || w.bossIntro > 0) { this.queue = []; this.last = null; return noInput(); }
     if (w.arena || w.state === 'boss' || p.clingers > 0) { this.queue = []; this.last = null; return this.fight(w, p); }
+    if (p.snare > 0) { this.queue = []; this.last = null; return { ...noInput(), jumpPressed: w.tick % 8 === 0, fire: true }; }
     // Se algo empurrou o robô para fora do plano, larga tudo e replaneja quando tocar o chão.
     const l = this.last;
     this.last = null;

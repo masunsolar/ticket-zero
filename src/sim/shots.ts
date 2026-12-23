@@ -18,6 +18,8 @@ export const FOE_SHOTS = {
   amostra: { frame: 'e_tubo', w: 7, h: 7, g: 0, r: 0.2, splash: 'tinta' },
   etiqueta: { frame: 'e_etiqueta', w: 14, h: 7, g: 0, r: 0, splash: 'papel' },
   guia: { frame: 'e_guia', w: 10, h: 12, g: 0.04, r: 0, splash: 'papel' },
+  /** Rosa = dá para rebater com pulo no ar. */
+  rosa: { frame: 'e_rosa', w: 10, h: 10, g: 0, r: 0.06, splash: 'rosa', parry: true },
   onda: { frame: 'e_onda', w: 12, h: 12, g: 0, r: 0, splash: 'papel' },
 } as const;
 export type FoeShot = keyof typeof FOE_SHOTS;

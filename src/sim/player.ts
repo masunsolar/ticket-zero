@@ -57,6 +57,14 @@ export class Player implements Body {
   glide = false;
   /** Gravidade ao contrário (bug dos clientes): anda no teto. Relido do mundo a cada passo. */
   flipped = false;
+  /** Passos restantes do deslize. Enquanto dura, o corpo é baixo o bastante para um vão de um bloco. */
+  slide = 0;
+  /** Preso por um cabo: não anda nem pula. Apertar pulo solta mais rápido. */
+  snare = 0;
+  /** Janela do parry: pulo apertado no ar há pouco. */
+  parryT = 0;
+  private slideDir = 1;
+  private slideWait = 0;
   private carry: { x: number; y: number } | null = null;
   private coyote = 0;
   private jumpBuf = 0;
@@ -94,19 +102,27 @@ export class Player implements Body {
 
     const flying = this.buff === 'asas';
     this.flipped = w.bugs.on('gravidade') && !flying;
+    if (this.parryT > 0) this.parryT--;
+    if (i.jumpPressed && !this.grounded && (flying || this.coyote <= 0)) this.parryT = FEEL.parry;
+    if (this.snare > 0) {
+      this.snare -= i.jumpPressed ? 15 : 1;
+      i = { ...i, x: 0, jump: false, jumpPressed: false };
+    }
     const lock = i.lock && (this.grounded || flying);
-    this.prone = this.grounded && i.y > 0 && i.x === 0 && !lock && !this.flipped;
+    this.stepSlide(w, flying);
+    this.prone = this.slide > 0 || (this.grounded && i.y > 0 && i.x === 0 && !lock && !this.flipped);
     if (i.mouse) {
       const dx = i.mx + w.cam.x - this.x, dy = i.my + w.cam.y - this.shoulder, d = Math.hypot(dx, dy) || 1;
       this.mdx = dx / d; this.mdy = dy / d;
       this.dir = dx < 0 ? -1 : 1;
-    } else if (i.x !== 0) this.dir = i.x;
+    } else if (i.x !== 0 && !this.slide) this.dir = i.x;
 
     const slow = this.clingers > 0 ? 0.45 : 1;
     const boost = this.buff ? ENERGY[this.buff].run : this.hang > 0 ? HANGOVER.run : 1;
     const want = lock || this.prone ? 0 : i.x * FEEL.run * slow * boost;
     const acc = this.grounded ? FEEL.accel : FEEL.airAccel;
     this.vx += Math.max(-acc, Math.min(acc, want - this.vx));
+    if (this.slide > 0) this.vx = this.slideDir * FEEL.slide;
 
     if (flying) this.fly(w, i, lock, slow);
     else this.jumpAndFall(w, i, slow);
@@ -123,13 +139,17 @@ export class Player implements Body {
     this.coyote = this.grounded ? FEEL.coyote : this.coyote - 1;
     if (this.dropT > 0) this.dropT--;
     if (this.jumpBuf > 0 && this.coyote > 0) {
+      if (this.slide > 0 && this.under(w)) return this.physics(w); // teto baixo: não há para onde pular
       const canDrop = this.grounded && !this.flipped && i.y > 0 && (this.ride !== null || under(this, w.grid) === T.ONEWAY);
       this.jumpBuf = this.coyote = 0;
       this.ride = null;
       if (canDrop) {
         this.dropT = 10;
         this.vy = 1;
+      } else if (this.grounded && !this.flipped && i.y > 0 && slow === 1) {
+        if (this.slideWait <= 0 && this.slide <= 0) this.startSlide(w, i.x || this.dir);
       } else {
+        this.endSlide();
         this.vy = up * FEEL.jump * (slow < 1 ? 0.85 : 1);
         this.jumping = true;
         w.sfx('pulo');
@@ -141,6 +161,44 @@ export class Player implements Body {
 
     if (this.flipped) this.physicsUp(w);
     else this.physics(w);
+  }
+
+  // ---------------------------------------------------------------- deslize e parry
+
+  private startSlide(w: World, dir: number): void {
+    this.slide = FEEL.slideSteps;
+    this.slideDir = this.dir = dir;
+    this.h = 14;
+    w.sfx('desliza');
+  }
+  private endSlide(): void { if (this.slide > 0) this.slideWait = FEEL.slideWait; this.slide = 0; this.h = 26; }
+  /** Há teto baixo demais para ficar em pé? */
+  private under(w: World): boolean {
+    for (const dx of [-4.9, 4.9]) for (const dy of [17, 25]) if (isSolid(w.grid.atPx(this.x + dx, this.y - dy))) return true;
+    return false;
+  }
+  private stepSlide(w: World, flying: boolean): void {
+    if (this.slideWait > 0) this.slideWait--;
+    if (this.slide <= 0) return;
+    const low = this.under(w);
+    if (this.wall && low) this.slideDir = this.dir = -this.slideDir; // beco baixo: volta em vez de travar
+    if (this.slide % 5 === 0) w.dust(this.x - this.slideDir * 8, this.y);
+    // Embaixo de um teto baixo o deslize não acaba: o Téo nunca fica preso dentro do vão.
+    if (low) this.slide = Math.max(this.slide - 1, 1);
+    else if (--this.slide <= 0 || this.wall || !this.grounded || flying) this.endSlide();
+  }
+  /** Rebateu um tiro rosa: impulso, um instante a salvo e carga para o especial. */
+  parry(w: World): void {
+    this.parryT = 5; // dá para emendar em outro rosa logo ao lado
+    this.jumping = false;
+    if (this.buff !== 'asas') this.vy = this.flipped ? FEEL.parryJump : -FEEL.parryJump;
+    this.invuln = Math.max(this.invuln, 14);
+    w.hitstop = 4;
+    w.charge(25);
+    w.addScore(200);
+    w.sfx('parry');
+    w.burst(this.x, this.y - 14, 'rosa', 14, 3);
+    w.float('REBATIDO!', this.x, this.y - 40);
   }
 
   // ---------------------------------------------------------------- energéticos
@@ -346,6 +404,8 @@ export class Player implements Body {
     this.buff = this.carry = null;
     this.buffT = this.hang = 0;
     this.glide = this.flipped = false;
+    this.snare = this.parryT = 0;
+    this.endSlide();
     w.bugs.end(w);
     this.s.cafe = false;
     this.s.lives--;
@@ -385,8 +445,11 @@ export class Player implements Body {
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
     const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
     // Meia-volta mais espelho = de ponta-cabeça.
-    if (this.flipped) p.sprite(FRAMES[UPSIDE[this.aim]][leg], x, this.y - this.h + 22, dir > 0, false, 1, Math.PI);
+    if (this.slide > 0) p.foot('teo_desliza', x, this.y, dir < 0);
+    else if (this.flipped) p.sprite(FRAMES[UPSIDE[this.aim]][leg], x, this.y - this.h + 22, dir > 0, false, 1, Math.PI);
     else p.foot(FRAMES[this.aim][leg], x, this.y, dir < 0);
+    if (this.parryT > 0) for (let k = 0; k < 6; k++) { const a = p.t * 0.4 + k * 1.05; p.rect(x + Math.cos(a) * 17 - 1, this.y - 14 + Math.sin(a) * 17 - 1, 3, 3, 0xff70c0); }
+    if (this.snare > 0) { p.foot('cabo0', x, this.y + 2); p.foot('cabo1', x, this.y - 6, true); }
     // Uma xícara flutuando para cada toque extra (o do Estagiário e o do power-up).
     const cups = this.hits - 1 + (this.s.cafe ? 1 : 0);
     for (let k = 0; k < cups; k++) p.sprite('ui_cafe', x - dir * (12 + k * 11), this.y - 34 + Math.sin(p.t * 0.1 + k) * 2);

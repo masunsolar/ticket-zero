@@ -1,3 +1,4 @@
+import { RITMO } from '../data/ritmo';
 import { FEEL, TILE, VIEW_H, VIEW_W } from './const';
 import { camRangeY, type Level } from './level';
 import { isSolid, overlap, T } from './physics';
@@ -23,12 +24,13 @@ export class Bullet {
   last = 0; lastT = 0;
 }
 class Item { active = false; x = 0; y = 0; px = 0; py = 0; w = 14; h = 12; vx = 0; vy = 0; grounded = false; wall = 0; id: ItemId = 'M'; life = 0 }
-export type Debris = 'pixel' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca' | 'energia';
+export type Debris = 'pixel' | 'rosa' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca' | 'energia';
 class Particle { active = false; x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0; life = 0; max = 1; size = 1; color = 0; g = 0; frame = '' }
 class Float { active = false; x = 0; y = 0; life = 0; text = '' }
 
 const COLORS: Record<Debris, number[]> = {
   pixel: [0x3a7bd5, 0xe8a878, 0x4a2c20, 0xf4f4f0, 0x3b3f63],
+  rosa: [0xff70c0, 0xffc0e8, 0xffffff],
   papel: [0xf4f4f0, 0xd8dce8, 0xffffff],
   tinta: [0x18c0e0, 0xe03a9a, 0xf0d020, 0x2a1a50],
   toner: [0x2a2438, 0x4a4460, 0x181420],
@@ -96,7 +98,13 @@ export class World {
     const up = this.vertical;
     // O que ficou para trás do checkpoint não volta a acontecer.
     const passed = (x: number, y: number): boolean => this.checkpoint >= 0 && (up ? y > at.y + 40 : x < at.x - 40);
-    this.foeDone = level.foes.map(f => passed(f.x, f.y));
+    // Fração de inimigos da dificuldade, espalhada por igual. Drone e Kauã sempre vêm: trazem os itens.
+    const rate = RITMO.inimigos[run.diff.id];
+    let acc = 0;
+    this.foeDone = level.foes.map(f => {
+      if (f.kind !== 'drone' && f.kind !== 'kaua') { acc += Math.min(1, rate); if (acc < 0.999) return true; acc -= 1; }
+      return passed(f.x, f.y) || (this.checkpoint >= 0 && Math.hypot(f.x - at.x, f.y - at.y) < 90);
+    });
     while (this.radioAt < level.radio.length && this.checkpoint >= 0 && (up ? level.radio[this.radioAt].at > at.y : level.radio[this.radioAt].at < at.x)) this.radioAt++;
     while (this.arenaI < level.arenas.length && level.arenas[this.arenaI].x < at.x - 40) this.arenaI++;
     this.cam.max = this.grid.cols * TILE - VIEW_W;
@@ -322,11 +330,34 @@ export class World {
       if (this.foeDone[i] || this.state !== 'play') return;
       if (f.x > c.x - 24 && f.x < c.x + VIEW_W + 20 && f.y > c.y - 24 && f.y < c.y + VIEW_H + 40) {
         this.foeDone[i] = true;
-        this.spawn(f.kind, f.param === 'atras' ? c.x - 12 : f.x, f.y, f.param);
+        this.enter(f);
+        // Acima de 1, parte dos corredores entra em dupla.
+        if ((f.kind === 'urgente' || f.kind === 'perguntinha') && this.rng.next() < RITMO.inimigos[this.run.diff.id] - 1) this.enter({ ...f, x: f.x + 34 });
       }
     });
+    this.reinforce(lead);
     this.stepArena(lead);
     this.checkBossDoor(lead);
+  }
+
+  /** Inimigo da fase. Quem aparece já dentro da tela vem piscando e sem ferir. */
+  private enter(f: { kind: EnemyKind; x: number; y: number; param: string }): Enemy {
+    const c = this.cam, e = this.spawn(f.kind, f.param === 'atras' ? c.x - 12 : f.x, f.y, f.param);
+    if (e.touch && ((e.x > c.x && e.x < c.x + VIEW_W) || Math.abs(e.x - this.near(e.x).x) < 60)) e.born = 45;
+    return e;
+  }
+  /** Contra o jogador parado: de tempos em tempos um cliente apressado entra correndo pela borda. */
+  private reinforce(lead: Player): void {
+    const every = RITMO.reforco[this.run.diff.id];
+    if (!every || this.vertical || this.arena || this.state !== 'play' || this.tick % every || lead.x < 40 * TILE || this.enemies.count() > 6) return;
+    const back = this.tick % (every * 3) === 0, x = back ? this.cam.x - 12 : this.cam.x + VIEW_W + 12;
+    // Só entra se houver chão embaixo dele, perto da altura do jogador.
+    for (let r = Math.floor(lead.y / TILE) - 2; r < this.grid.rows; r++) {
+      const t = this.grid.atPx(x, r * TILE);
+      if (t === T.EMPTY || isSolid(this.grid.atPx(x, (r - 1) * TILE))) continue;
+      if (x > 0 && x < this.level.boss.x) this.enter({ kind: 'urgente', x, y: r * TILE, param: '' });
+      return;
+    }
   }
 
   private stepArena(lead: Player): void {
@@ -349,7 +380,7 @@ export class World {
     if (this.waveT > 0) {
       if (--this.waveT === 0) {
         for (const f of a.waves[this.wave]) {
-          const e = this.spawn(f.kind, f.param === 'atras' ? this.cam.x - 12 : f.x, f.y, f.param);
+          const e = this.enter(f);
           e.arena = true;
           live++;
         }
@@ -398,6 +429,11 @@ export class World {
   // ---------------------------------------------------------------- entidades
 
   private stepEnemy(e: Enemy): void {
+    if (e.born > 0) {
+      // Só vira perigo quando ninguém está em cima dele.
+      if (e.born > 1 || !this.players.some(p => p.alive && overlap(p, e))) e.born--;
+      return;
+    }
     e.step(this);
     if (!e.active) return;
     const c = this.cam;
@@ -411,7 +447,7 @@ export class World {
   }
 
   damage(e: Enemy, dmg: number, bx = e.x, by = e.y - e.h / 2): boolean {
-    if (!e.shootable) return false;
+    if (!e.shootable || e.born > 0) return false;
     if (e.def.onHit && !e.def.onHit(e, this)) {
       this.sfx('tinido');
       this.burst(bx, by, 'faisca', 3);
@@ -485,7 +521,7 @@ export class World {
     // Projéteis têm y no centro; a caixa de colisão usa y na base.
     const box = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h };
     for (const e of this.enemies.items) {
-      if (!e.active || !e.shootable || b.last === e.id || !overlap(box, e)) continue;
+      if (!e.active || !e.shootable || e.born > 0 || b.last === e.id || !overlap(box, e)) continue;
       this.damage(e, d.dmg, b.x, b.y);
       if (d.pierce) { b.last = e.id; b.lastT = 20; continue; }
       b.active = false;
@@ -543,6 +579,13 @@ export class World {
         continue;
       }
       const box = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h };
+      if ('parry' in d) for (const p of this.players) {
+        // Zona do parry bem maior que a do dano: quem aperta no tempo certo é recompensado, não punido por pixel.
+        if (!p.alive || p.parryT <= 0 || Math.abs(b.x - p.x) > 18 || Math.abs(b.y - (p.y - 13)) > 24) continue;
+        b.active = false;
+        p.parry(this);
+      }
+      if (!b.active) continue;
       for (const p of this.players) if (p.alive && p.invuln <= 0 && overlap(box, p.hurt)) { b.active = false; this.hurtPlayer(p); }
     }
   }
@@ -618,7 +661,7 @@ export class World {
     this.level.checkpoints.forEach((k, i) => { if (vis(k.x, k.y)) p.foot(i <= this.checkpoint ? 'p_check1' : 'p_check0', k.x, k.y); });
     for (const s of this.props) s.draw(p, this);
     if (this.boss) { const b = this.boss; p.at(b.px, b.py, b.x, b.y); b.draw(p, this); }
-    for (const e of this.enemies.items) if (e.active && e.kind !== 'perguntinha') { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
+    for (const e of this.enemies.items) if (e.active && e.kind !== 'perguntinha' && (e.born % 8 < 4)) { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
     for (const it of this.items.items) if (it.active && (it.life > 120 || it.life % 8 < 5)) {
       p.at(it.px, it.py, it.x, it.y);
       p.foot(ITEM_FRAME[it.id], it.x, it.y);
