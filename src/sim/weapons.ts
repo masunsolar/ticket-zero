@@ -1,8 +1,10 @@
+import type { Rng } from './rng';
 import type { World } from './world';
 import type { ItemId, WeaponId } from './types';
 
-/** O que o Kauã e os drones de chefe podem soltar. R e V ficam só em pontos escolhidos das fases. */
-export const DROPS: ItemId[] = ['M', 'S', 'L', 'F', 'C'];
+const DROPS: ItemId[] = ['M', 'S', 'L', 'F', 'C'];
+/** O que o Kauã e os drones de chefe soltam. Os energéticos fortes são raros; R e V só existem em pontos das fases. */
+export const randomDrop = (rng: Rng): ItemId => (rng.next() < 0.15 ? rng.pick(['E', 'A'] as const) : rng.pick(DROPS));
 
 export interface Shot { x: number; y: number; dx: number; dy: number }
 export interface Weapon {

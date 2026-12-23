@@ -1,4 +1,5 @@
-import { FEEL, TILE } from './const';
+import { FEEL, TILE, VIEW_H } from './const';
+import { BUFF_WARN, ENERGY, HANGOVER, type BuffId } from './energy';
 import { isSolid, moveX, moveY, T, under, type Body } from './physics';
 import type { Input, Painter, Run } from './types';
 import { WEAPONS, type Shot, type Weapon } from './weapons';
@@ -45,6 +46,14 @@ export class Player implements Body {
   safeX = 0; safeY = 0;
   ride: Surface | null = null;
   readonly hurt = { x: 0, y: 0, w: 8, h: 20 };
+  /** Energético ativo e passos que faltam. Ficam no jogador: morrer limpa e fase nova já nasce sem nada. */
+  buff: BuffId | null = null;
+  buffT = 0;
+  /** Ressaca do Monstrão, em passos. */
+  hang = 0;
+  /** As asas acabaram: desce planando até tocar o chão. */
+  glide = false;
+  private carry: { x: number; y: number } | null = null;
   private coyote = 0;
   private jumpBuf = 0;
   private jumping = false;
@@ -61,6 +70,8 @@ export class Player implements Body {
     this.hits = maxHits;
   }
 
+  /** No ar por causa das asas: checkpoints e portas valem do mesmo jeito. */
+  get airborne(): boolean { return this.buff === 'asas' || this.glide; }
   get alive(): boolean { return !this.dead && !this.out; }
 
   place(x: number, y: number): void {
@@ -74,7 +85,11 @@ export class Player implements Body {
     if (this.dead) { this.stepDead(w); return; }
     if (this.invuln > 0) this.invuln--;
 
-    const lock = i.lock && this.grounded;
+    if (this.carry) { this.stepCarry(w, this.carry); return; }
+    this.stepBuff(w);
+
+    const flying = this.buff === 'asas';
+    const lock = i.lock && (this.grounded || flying);
     this.prone = this.grounded && i.y > 0 && i.x === 0 && !lock;
     if (i.mouse) {
       const dx = i.mx + w.cam.x - this.x, dy = i.my + w.cam.y - (this.y - SHOULDER), d = Math.hypot(dx, dy) || 1;
@@ -83,10 +98,21 @@ export class Player implements Body {
     } else if (i.x !== 0) this.dir = i.x;
 
     const slow = this.clingers > 0 ? 0.45 : 1;
-    const want = lock || this.prone ? 0 : i.x * FEEL.run * slow;
+    const boost = this.buff ? ENERGY[this.buff].run : this.hang > 0 ? HANGOVER.run : 1;
+    const want = lock || this.prone ? 0 : i.x * FEEL.run * slow * boost;
     const acc = this.grounded ? FEEL.accel : FEEL.airAccel;
     this.vx += Math.max(-acc, Math.min(acc, want - this.vx));
 
+    if (flying) this.fly(w, i, lock, slow);
+    else this.jumpAndFall(w, i, slow);
+    this.aim = this.pickAim(i, lock);
+    this.setHurt();
+    this.stepSpecial(w, i);
+    if (!this.special) this.shoot(w, i);
+    this.walk = this.grounded && Math.abs(this.vx) > 0.3 ? this.walk + Math.abs(this.vx) * 0.13 : 0;
+  }
+
+  private jumpAndFall(w: World, i: Input, slow: number): void {
     this.jumpBuf = i.jumpPressed ? FEEL.buffer : this.jumpBuf - 1;
     this.coyote = this.grounded ? FEEL.coyote : this.coyote - 1;
     if (this.dropT > 0) this.dropT--;
@@ -108,11 +134,54 @@ export class Player implements Body {
     if (this.vy >= 0) this.jumping = false;
 
     this.physics(w);
-    this.aim = this.pickAim(i, lock);
-    this.setHurt();
-    this.stepSpecial(w, i);
-    if (!this.special) this.shoot(w, i);
-    this.walk = this.grounded && Math.abs(this.vx) > 0.3 ? this.walk + Math.abs(this.vx) * 0.13 : 0;
+  }
+
+  // ---------------------------------------------------------------- energéticos
+
+  /** Bebe um energético: o novo sempre substitui o anterior, inclusive a ressaca. */
+  drink(w: World, id: BuffId): void {
+    if (this.buff === 'asas' && id !== 'asas') this.glide = true;
+    this.buff = id;
+    this.buffT = ENERGY[id].steps;
+    this.hang = 0;
+    w.sfx(ENERGY[id].sfx);
+  }
+  private stepBuff(w: World): void {
+    if (this.hang > 0) this.hang--;
+    if (!this.buff || w.bossIntro > 0) return; // a apresentação do chefe não gasta a lata
+    if (this.buff === 'monstro' && this.buffT % 2 === 0 && Math.abs(this.vx) + Math.abs(this.vy) > 0.5) w.burst(this.x - this.dir * 5, this.y - 10, 'energia', 1, 0.8);
+    this.buffT--;
+    if (this.buffT === BUFF_WARN && this.buff === 'monstro') w.float('RESSACA CHEGANDO', this.x, this.y - 40);
+    if (this.buffT > 0) { if (this.buffT <= BUFF_WARN && this.buffT % 30 === 0) w.sfx('tique'); return; }
+    if (this.buff === 'monstro') this.hang = HANGOVER.steps;
+    if (this.buff === 'asas') this.glide = true;
+    this.buff = null;
+    w.sfx('acaba');
+  }
+  /** Voo livre: sem gravidade, preso à tela e aos blocos. Plataformas de atravessar não seguram. */
+  private fly(w: World, i: Input, lock: boolean, slow: number): void {
+    const want = lock ? 0 : (i.jump ? -1 : i.y) * FEEL.run * ENERGY.asas.run * slow;
+    this.vy += Math.max(-FEEL.accel, Math.min(FEEL.accel, want - this.vy));
+    this.ride = null;
+    this.jumping = false;
+    this.jumpBuf = this.coyote = 0;
+    this.wall = 0;
+    moveX(this, this.vx, w.grid);
+    if (this.wall) this.vx = 0;
+    moveY(this, this.vy, w.grid, true);
+    this.grounded = false;
+    this.y = Math.max(w.cam.y + 20 + this.h, Math.min(w.cam.y + VIEW_H - 8, this.y));
+  }
+  /** As asas acabaram em cima de um poço: elas ainda levam o Téo até o chão mais próximo. */
+  private stepCarry(w: World, to: { x: number; y: number }): void {
+    const dx = to.x - this.x, dy = to.y - this.y, d = Math.hypot(dx, dy);
+    this.invuln = 60;
+    if (d > 5) { this.x += (dx / d) * 5; this.y += (dy / d) * 5; this.setHurt(); return; }
+    this.place(to.x, to.y);
+    this.grounded = true;
+    this.glide = false;
+    this.carry = null;
+    w.dust(this.x, this.y);
   }
 
   /** Movimento e colisão. Separado do resto para a busca de caminhos dos testes usar a mesma física. */
@@ -135,7 +204,7 @@ export class Player implements Body {
     if (this.wall) this.vx = 0;
 
     const lift = w.windY(this);
-    this.vy = Math.min(this.vy + FEEL.gravity + lift, FEEL.maxFall);
+    this.vy = Math.min(this.vy + FEEL.gravity + lift, this.glide ? 0.9 : FEEL.maxFall);
     if (lift < 0) this.vy = Math.max(this.vy, -3.2);
     const feet = this.y;
     moveY(this, this.vy, w.grid, this.dropT > 0);
@@ -147,6 +216,11 @@ export class Player implements Body {
       const r = Math.floor((this.y + 1) / TILE);
       const l = w.grid.at(Math.floor((this.x - 8) / TILE), r), rr = w.grid.at(Math.floor((this.x + 8) / TILE), r);
       if ((isSolid(l) || l === T.ONEWAY) && (isSolid(rr) || rr === T.ONEWAY)) { this.safeX = this.x; this.safeY = this.y; }
+    }
+    if (this.glide) {
+      if (this.grounded) { this.glide = false; this.invuln = Math.max(this.invuln, 30); }
+      else if (this.y > w.grid.rows * TILE - 4) this.carry = w.safeSpot(this);
+      return;
     }
     if (w.grid.atPx(this.x, this.y - 2) === T.SPIKE) w.hurtPlayer(this);
     if (this.y > w.grid.rows * TILE + 30) this.kill(w);
@@ -213,7 +287,7 @@ export class Player implements Body {
     if (!i.fire && !i.firePressed) return;
     if (this.cool > (i.firePressed ? 4 : 0)) return;
     const g = WEAPONS[this.s.weapon];
-    this.cool = g.rate;
+    this.cool = Math.ceil(g.rate * (this.buff ? ENERGY[this.buff].rate : 1));
     g.fire(w, this.index, this.muzzle(i));
     w.run.stats.shots++;
     w.sfx(g.sfx);
@@ -247,6 +321,9 @@ export class Player implements Body {
     this.clingers = 0;
     this.ride = null;
     this.special = null;
+    this.buff = this.carry = null;
+    this.buffT = this.hang = 0;
+    this.glide = false;
     this.s.cafe = false;
     this.s.lives--;
     this.s.weapon = 'G';
@@ -280,6 +357,7 @@ export class Player implements Body {
   draw(p: Painter): void {
     if (this.out) return;
     if (this.dead) { p.sprite('teo_dead', this.x, this.y - 12, this.dir < 0, false, 1, this.dead * 0.12 * -this.dir); return; }
+    if (this.airborne) p.sprite(p.t % 12 < 6 ? 'asa0' : 'asa1', this.x - this.dir * 3, this.y - 20, this.dir < 0);
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
     const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
     p.foot(FRAMES[this.aim][leg], this.x, this.y, this.dir < 0);

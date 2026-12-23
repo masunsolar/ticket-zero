@@ -7,8 +7,10 @@ import { LEVELS } from '../data/levels';
 import { input } from '../input/input';
 import { persist, save } from '../save';
 import { STEP_MS, TILE } from '../sim/const';
+import { BUFF_WARN, ENERGY, HANGOVER } from '../sim/energy';
 import { compile } from '../sim/level';
 import { isSolid, T } from '../sim/physics';
+import type { Player } from '../sim/player';
 import type { Input, Run } from '../sim/types';
 import { WEAPONS } from '../sim/weapons';
 import { World, type WorldOpts } from '../sim/world';
@@ -66,7 +68,7 @@ export class GameScene extends Phaser.Scene {
     // Aba escondida: pausa sozinho. O ouvinte é global, então precisa sair junto com a cena.
     const hide = (): void => this.pause();
     this.game.events.on(Phaser.Core.Events.HIDDEN, hide);
-    this.events.once('shutdown', () => this.game.events.off(Phaser.Core.Events.HIDDEN, hide));
+    this.events.once('shutdown', () => { this.game.events.off(Phaser.Core.Events.HIDDEN, hide); audio.tempo(1); });
   }
 
   private buildTiles(theme: string): void {
@@ -138,6 +140,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     for (const s of w.sounds) audio.sfx(s);
     w.sounds.length = 0;
+    audio.tempo(w.players[0].buff === 'monstro' ? 1.25 : 1);
     if (w.state === 'boss') audio.play(this.data_.level === 4 ? 'final' : 'chefe');
     else if (w.state === 'clear' && w.clearT > 170) audio.play(null);
     if (!this.bossTiles && (w.state === 'boss')) { this.bossTiles = true; this.paintTiles(); }
@@ -256,6 +259,7 @@ export class GameScene extends Phaser.Scene {
     p.left('ESPECIAL', 4, 16, full && p.t % 40 < 25 ? 0xfff27a : 0x9aa0ae);
     p.rect(56, 20, 32, 5, 0x4a4460);
     p.rect(56, 20, 32 * (s.charge / 100), 5, full ? 0xfff27a : 0x3aa0d8);
+    this.drawEnergy(p, w.players[0]);
     p.text(String(r.score).padStart(7, '0'), 240, 7);
     p.left(`REC ${Math.max(save.hiscore, r.score)}`, 400, 2, 0x9aa0ae);
     if (w.time >= 0 && w.state === 'play') {
@@ -287,15 +291,25 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.showDebug) {
       const n = w.shots.count() + w.foeShots.count();
-      p.rect(2, 30, 150, 62, 0x000000, 0.7);
-      p.left(`FPS ${this.game.loop.actualFps.toFixed(0)}  PASSO ${w.tick}`, 5, 32, 0x70e070);
-      p.left(`OBJETOS ${w.liveObjects()}  TIROS ${n}`, 5, 44, 0x70e070);
-      p.left(`INIMIGOS ${w.enemies.count()}  IMGS ${this.wp.used}`, 5, 56, 0x70e070);
-      p.left(`PARTÍCULAS ${w.particles.count()}`, 5, 68, 0x70e070);
-      p.left(`X ${(w.players[0].x / TILE).toFixed(1)} Y ${(w.players[0].y / TILE).toFixed(1)}`, 5, 80, 0x70e070);
+      p.rect(2, 40, 150, 62, 0x000000, 0.7);
+      p.left(`FPS ${this.game.loop.actualFps.toFixed(0)}  PASSO ${w.tick}`, 5, 42, 0x70e070);
+      p.left(`OBJETOS ${w.liveObjects()}  TIROS ${n}`, 5, 54, 0x70e070);
+      p.left(`INIMIGOS ${w.enemies.count()}  IMGS ${this.wp.used}`, 5, 66, 0x70e070);
+      p.left(`PARTÍCULAS ${w.particles.count()}`, 5, 78, 0x70e070);
+      p.left(`X ${(w.players[0].x / TILE).toFixed(1)} Y ${(w.players[0].y / TILE).toFixed(1)}`, 5, 90, 0x70e070);
     }
     this.debug?.draw(p);
     p.end();
+  }
+  private drawEnergy(p: ScreenPainter, pl: Player): void {
+    const e = pl.buff ? ENERGY[pl.buff] : null;
+    if (!e && !pl.hang) return;
+    const ending = pl.buffT <= BUFF_WARN, k = e ? pl.buffT / e.steps : pl.hang / HANGOVER.steps, color = e?.color ?? 0xa070d0;
+    p.rect(0, 28, 92, 11, 0x181420, 0.75);
+    if (e && ending && p.t % 16 < 8) return;
+    p.left(e?.hud ?? 'RESSACA', 4, 27, color);
+    p.rect(56, 31, 32, 5, 0x4a4460);
+    p.rect(56, 31, 32 * k, 5, color);
   }
   private drawPanelMenu(p: ScreenPainter, title: string, menu: Menu, sub: string): void {
     p.rect(0, 0, 480, 270, 0x181420, 0.6);

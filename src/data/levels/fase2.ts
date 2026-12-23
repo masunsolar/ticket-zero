@@ -55,7 +55,7 @@ export const fase2: LevelData = {
       size: 34, checkpoint: [2, 14],
       tiles: [['#', 0, 14, 5, 3], ['>', 5, 14, 24, 3], ['#', 29, 14, 5, 3], ['#', 8, 0, 18, 5], ['=', 12, 11, 3], ['=', 20, 11, 3]],
       props: [{ t: 'press', x: 9, y: 5, len: 8, period: 180 }, { t: 'press', x: 16, y: 5, len: 8, period: 180, phase: 90 }, { t: 'press', x: 24, y: 5, len: 8, period: 180, phase: 40 }],
-      foes: [['naomexi', 30, 14], ['offline', 31.5, 14]],
+      foes: [['drone', 8, 6, 'E'], ['naomexi', 30, 14], ['offline', 31.5, 14]],
       decor: [['d_caixas', 3, 14]],
     },
     {

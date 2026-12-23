@@ -4,7 +4,9 @@ import type { ScreenPainter } from '../ui/painter';
 import { Menu } from './base';
 import type { GameScene } from './game';
 
-const GUNS: ItemId[] = ['G', 'M', 'S', 'L', 'F', 'R', 'C', 'V'];
+const GUNS: ItemId[] = ['G', 'M', 'S', 'L', 'F', 'R', 'V', 'C', 'E', 'A'];
+
+const NAMES: Partial<Record<ItemId, string>> = { R: 'REINICIAR', V: 'CRACHÁ', C: 'CAFÉ', E: 'MONSTRÃO 220V', A: 'TOURO ALADO' };
 
 /** Menu F2. Só é criado em desenvolvimento; no build de produção o Vite remove o código. */
 export class DebugMenu {
@@ -23,7 +25,7 @@ export class DebugMenu {
       { label: () => `IR PARA FASE ${this.stage + 1}`, side: d => { this.stage = (this.stage + d + 5) % 5; }, ok: () => go(false) },
       { label: () => 'IR PARA O CHEFE DELA', ok: () => go(true) },
       { label: () => `INVENCÍVEL: ${g.world.god ? 'SIM' : 'NÃO'}`, side: () => { g.world.god = !g.world.god; } },
-      { label: () => `ITEM: ${GUNS[this.gun]}`, side: d => { this.gun = (this.gun + d + GUNS.length) % GUNS.length; }, ok: () => { g.world.pickup(g.world.players[0], GUNS[this.gun]); } },
+      { label: () => `ITEM: ${NAMES[GUNS[this.gun]] ?? `ARMA ${GUNS[this.gun]}`}`, side: d => { this.gun = (this.gun + d + GUNS.length) % GUNS.length; }, ok: () => { g.world.pickup(g.world.players[0], GUNS[this.gun]); } },
       { label: () => 'CHEFE COM 1 DE VIDA', ok: () => { if (g.world.boss) g.world.boss.hp = 1; } },
       { label: () => 'FECHAR', ok: () => { this.open = false; } },
     ]);

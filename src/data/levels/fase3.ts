@@ -41,7 +41,7 @@ export const fase3: LevelData = {
       size: 20,
       tiles: [['=', 11, 19, 5], ['=', 18, 16, 6], ['#', 0, 8, 6], ['=', 8, 6, 5], ['=', 15, 3, 7], ['=', 10, 1, 4]],
       props: [{ t: 'mover', x: 25, y: 15, w: 3, dy: -6, period: 260, skin: 'metal' }, { t: 'mover', x: 9, y: 9, w: 3, dx: 11, period: 260, skin: 'metal' }, { t: 'shock', x: 18, y: 16, w: 6, period: 220 }, { t: 'shock', x: 15, y: 3, w: 3, period: 180 }],
-      foes: [['laser', 3, 8], ['foto', 20, 3], ['naomexi', 11, 6]],
+      foes: [['drone', 6, 14, 'A'], ['laser', 3, 8], ['foto', 20, 3], ['naomexi', 11, 6]],
     },
     { // última subida
       size: 18, checkpoint: [15, 13],

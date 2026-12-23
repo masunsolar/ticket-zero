@@ -54,7 +54,7 @@ export const fase4: LevelData = {
         { t: 'mover', x: 19.5, y: 11, w: 2, dx: 3, period: 170, skin: 'cadeira' }, { t: 'mover', x: 29, y: 10, w: 2, dx: 2, dy: 2.5, period: 200, skin: 'cadeira' },
         { t: 'clock', x: 17, y: 8 }, { t: 'clock', x: 27, y: 6 },
       ],
-      foes: [['foto', 17, 11], ['jato', 27.5, 9], ['drone', 8, 4, 'L'], ['drone', 24, 5, 'V'], ['urgente', 35, 14]],
+      foes: [['foto', 17, 11], ['jato', 27.5, 9], ['drone', 8, 4, 'L'], ['drone', 24, 5, 'V'], ['drone', 14, 6, 'A'], ['urgente', 35, 14]],
     },
     {
       size: 18, checkpoint: [9, 14], tiles: [['#', 0, 14, 18, 3]],

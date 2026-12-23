@@ -12,6 +12,7 @@ class AudioEngine {
   private fx!: GainNode;
   private readonly buffers = new Map<string, AudioBuffer>();
   private current: { id: SongId; src: AudioBufferSourceNode } | null = null;
+  private speed = 1;
   private wanted: SongId | null = null;
   private readonly lastAt = new Map<string, number>();
 
@@ -78,9 +79,16 @@ class AudioEngine {
     const src = c.createBufferSource();
     src.buffer = this.buffer(`m_${id}`, () => renderSong(SONGS[id]));
     src.loop = id !== 'fim';
+    src.playbackRate.value = this.speed;
     src.connect(this.music);
     src.start();
     this.current = { id, src };
+  }
+  /** Velocidade da música: acelera com o Monstrão, arrasta quando a tela "trava". */
+  tempo(r: number): void {
+    if (r === this.speed) return;
+    this.speed = r;
+    if (this.current) this.current.src.playbackRate.value = r;
   }
   duck(on: boolean): void { if (this.ctx) this.music.gain.value = (save.music / 10) ** 2 * (on ? 0.35 : 1.1); }
 }

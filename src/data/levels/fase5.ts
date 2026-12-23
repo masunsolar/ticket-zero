@@ -25,7 +25,7 @@ export const fase5: LevelData = {
       size: 36, checkpoint: [2, 14],
       tiles: [['#', 0, 14, 5, 3], ['>', 5, 14, 6, 3], ['<', 15, 14, 6, 3], ['#', 21, 14, 2, 3], ['#', 32, 14, 4, 3]],
       props: [{ t: 'sheet', x: 11, y: 12, w: 4, period: 200 }, { t: 'sheet', x: 23.5, y: 13, w: 3, period: 210 }, { t: 'sheet', x: 27.5, y: 11, w: 4, period: 210, phase: 180 }],
-      foes: [['foto', 19, 14], ['naomexi', 34, 14], ['laser', 33.5, 14]],
+      foes: [['drone', 6, 6, 'E'], ['foto', 19, 14], ['naomexi', 34, 14], ['laser', 33.5, 14]],
       decor: [['d_rolo', 3, 9]],
     },
     { // Kauã imprime tudo

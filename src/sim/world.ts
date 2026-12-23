@@ -6,10 +6,11 @@ import { Pool } from './pool';
 import { makeProp, type Prop, type Surface } from './props';
 import { Rng } from './rng';
 import { FOE_SHOTS, type FoeShot } from './shots';
-import { DROPS, PLAYER_SHOTS, WEAPONS, type PlayerShot } from './weapons';
+import { ENERGY, type BuffId } from './energy';
+import { PLAYER_SHOTS, randomDrop, WEAPONS, type PlayerShot } from './weapons';
 import { ENEMIES, Enemy, type EnemyKind } from './enemies';
 import { makeBoss, type Boss } from './bosses';
-import type { Input, ItemId, Painter, RadioLine, Run, Who } from './types';
+import type { Input, ItemId, Painter, RadioLine, Run, WeaponId, Who } from './types';
 
 export class Bullet {
   active = false;
@@ -21,7 +22,7 @@ export class Bullet {
   last = 0; lastT = 0;
 }
 class Item { active = false; x = 0; y = 0; px = 0; py = 0; w = 14; h = 12; vx = 0; vy = 0; grounded = false; wall = 0; id: ItemId = 'M'; life = 0 }
-export type Debris = 'pixel' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca';
+export type Debris = 'pixel' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca' | 'energia';
 class Particle { active = false; x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0; life = 0; max = 1; size = 1; color = 0; g = 0; frame = '' }
 class Float { active = false; x = 0; y = 0; life = 0; text = '' }
 
@@ -31,6 +32,7 @@ const COLORS: Record<Debris, number[]> = {
   tinta: [0x18c0e0, 0xe03a9a, 0xf0d020, 0x2a1a50],
   toner: [0x2a2438, 0x4a4460, 0x181420],
   faisca: [0xfff27a, 0xffb030, 0xffffff],
+  energia: [0x70ff50, 0x30c040, 0xd0ffb0],
   fumaca: [0x9aa0ae, 0x5b6070, 0xd8dce8],
 };
 
@@ -152,6 +154,18 @@ export class World {
     for (const p of this.players) {
       const k = Math.abs(p.x - x) + (p.alive ? 0 : 1e6);
       if (k < d) { d = k; best = p; }
+    }
+    return best;
+  }
+  /** Chão firme mais próximo de x que esteja na tela: é para onde as asas levam quem parou sobre um poço. */
+  safeSpot(p: Player): { x: number; y: number } {
+    const g = this.grid, c0 = Math.ceil((this.cam.x + 8) / TILE), c1 = Math.floor((this.cam.x + VIEW_W - 8) / TILE) - 1;
+    const floor = (c: number, r: number): boolean => isSolid(g.at(c, r)) || g.at(c, r) === T.ONEWAY;
+    let best = { x: p.safeX, y: p.safeY }, d = Infinity;
+    for (let c = c0; c <= c1; c++) for (let r = Math.floor(this.cam.y / TILE) + 3; r < g.rows; r++) {
+      const x = c * TILE + 8, k = Math.abs(x - p.x);
+      if (k >= d || !floor(c, r) || !floor(c - 1, r) || !floor(c + 1, r) || g.at(c, r - 1) !== T.EMPTY || isSolid(g.at(c, r - 2))) continue;
+      d = k; best = { x, y: r * TILE };
     }
     return best;
   }
@@ -290,7 +304,7 @@ export class World {
       this.say(r.who, r.text);
     }
     lv.checkpoints.forEach((k, i) => {
-      if (i > this.checkpoint && past(this.vertical ? k.y : k.x) && lead.grounded) {
+      if (i > this.checkpoint && past(this.vertical ? k.y : k.x) && (lead.grounded || lead.airborne)) {
         this.checkpoint = i;
         this.sfx('checkpoint');
         this.float('CHAMADO SALVO', k.x, k.y - 50);
@@ -353,7 +367,7 @@ export class World {
   private checkBossDoor(lead: Player): void {
     if (this.state !== 'play') return;
     const b = this.level.boss;
-    if (this.vertical ? !(lead.grounded && lead.y <= b.y + 15 * TILE) : lead.x < b.x + 90) return;
+    if (this.vertical ? !((lead.grounded || lead.airborne) && lead.y <= b.y + 15 * TILE) : lead.x < b.x + 90) return;
     this.state = 'boss';
     this.bossIntro = 150;
     this.enemies.clear();
@@ -380,7 +394,12 @@ export class World {
     if (!e.active) return;
     const c = this.cam;
     if (e.x < c.x - 90 || e.x > c.x + VIEW_W + 90 || e.y > c.y + VIEW_H + 160 || e.y < c.y - 260) { e.active = false; return; }
-    if (e.touch) for (const p of this.players) if (p.alive && overlap(p.hurt, e)) this.hurtPlayer(p);
+    for (const p of this.players) {
+      if (!p.alive) continue;
+      // Ligado no 220: inimigo comum cai só de encostar.
+      if (p.buff === 'monstro' && e.def.debris && overlap(p, e)) { this.killEnemy(e); return; }
+      if (e.touch && overlap(p.hurt, e)) this.hurtPlayer(p);
+    }
   }
 
   damage(e: Enemy, dmg: number, bx = e.x, by = e.y - e.h / 2): boolean {
@@ -417,7 +436,7 @@ export class World {
     if (this.state === 'clear') { this.clearT++; b.dyingStep(this); return; }
     b.tick(this);
     // Nunca deixa a luta sem alternativa: um drone de arma passa de tempos em tempos.
-    if (++this.bossDrone % 1100 === 300) this.spawn('drone', this.cam.x - 10, this.cam.y + 60, this.rng.pick(DROPS));
+    if (++this.bossDrone % 1100 === 300) this.spawn('drone', this.cam.x - 10, this.cam.y + 60, randomDrop(this.rng));
     for (const box of b.boxes)
       if (box.on && box.touch) for (const p of this.players) if (p.alive && overlap(p.hurt, box)) this.hurtPlayer(p);
     if (b.hp <= 0) {
@@ -544,10 +563,16 @@ export class World {
     this.sfx('item');
     this.addScore(500);
     if (id === 'R') { this.reboot(); return; }
-    if (id === 'C') { p.s.cafe = true; this.float('CAFÉ: AGUENTA 1 TOQUE', p.x, p.y - 40); return; }
+    const buff = BUFFS[id];
+    if (buff) {
+      if (id === 'C') p.s.cafe = true;
+      p.drink(this, buff);
+      this.float(ENERGY[buff].name, p.x, p.y - 40);
+      return;
+    }
     if (id === 'V') { p.s.lives++; this.sfx('vida'); this.float('CRACHÁ: +1 VIDA', p.x, p.y - 40); return; }
-    p.s.weapon = id;
-    this.float(WEAPONS[id].name, p.x, p.y - 40);
+    p.s.weapon = id as WeaponId;
+    this.float(WEAPONS[p.s.weapon].name, p.x, p.y - 40);
   }
   /** "Já tentou reiniciar?": limpa a tela e tira um pedaço do chefe. */
   reboot(): void {
@@ -601,6 +626,7 @@ export class World {
     for (const f of this.floats.items) if (f.active) p.text(f.text, f.x, f.y, 0xfff27a);
   }
 }
-const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R', C: 'i_C', V: 'i_V' };
+const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R', V: 'i_V', C: 'i_C', E: 'i_E', A: 'i_A' };
+const BUFFS: Partial<Record<ItemId, BuffId>> = { C: 'cafe', E: 'monstro', A: 'asas' };
 
 export { ENEMIES };
