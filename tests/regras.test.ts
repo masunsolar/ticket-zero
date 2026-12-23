@@ -79,7 +79,7 @@ describe('vidas', () => {
     const w = world(); run(w, 70);
     const p = w.players[0]; p.s.weapon = 'S';
     w.hurtPlayer(p);
-    expect(p).toMatchObject({ alive: false }); expect(p.s).toEqual({ lives: 2, weapon: 'G' });
+    expect(p).toMatchObject({ alive: false }); expect(p.s).toMatchObject({ lives: 2, weapon: 'G' });
     run(w, 90);
     expect(p.alive).toBe(true);
     w.hurtPlayer(p);
@@ -124,6 +124,33 @@ describe('armas', () => {
     w.spawn('urgente', 200, 200); w.foeShot('tinta', 200, 100, 0, 0);
     w.pickup(w.players[0], 'R');
     expect([w.enemies.count(), w.foeShots.count(), w.players[0].s.weapon]).toEqual([0, 0, 'L']);
+  });
+});
+
+describe('mouse e especial', () => {
+  it('o tiro vai em linha reta até o cursor, em qualquer ângulo', () => {
+    for (const [mx, my] of [[300, 60], [20, 150], [70, 30]]) {
+      const w = world(); run(w, 5);
+      w.step([press({ mouse: true, mx, my, fire: true, firePressed: true })]);
+      const b = w.shots.items.find(s => s.active)!;
+      let near = Infinity;
+      for (let k = 0; k < 60 && b.active; k++) { near = Math.min(near, Math.hypot(b.x - w.cam.x - mx, b.y - w.cam.y - my)); w.step([noInput()]); }
+      expect(near, `cursor ${mx},${my}`).toBeLessThan(5);
+    }
+  });
+  it.each(['G', 'M', 'S', 'L', 'F'] as const)('especial de %s gasta a barra inteira e não repete sem carga', id => {
+    const w = world(); run(w, 5); w.players[0].s.weapon = id;
+    let peak = 0;
+    for (let k = 0; k < 50; k++) { w.step([press({ specialPressed: k === 0 })]); peak = Math.max(peak, w.shots.count()); }
+    expect(peak).toBeGreaterThanOrEqual(5);
+    expect(w.players[0].s.charge).toBe(0);
+    w.shots.clear(); w.step([press({ specialPressed: true })]);
+    expect(w.shots.count()).toBe(0);
+  });
+  it('derrotar inimigos enche a barra', () => {
+    const w = world(); run(w, 5); w.players[0].s.charge = 0;
+    for (let k = 0; k < 6; k++) w.killEnemy(w.spawn('urgente', 200, 200));
+    expect(w.players[0].s.charge).toBe(100);
   });
 });
 

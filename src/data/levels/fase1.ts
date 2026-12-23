@@ -16,7 +16,7 @@ export const fase1: LevelData = {
       tiles: [['#', 0, 14, 12, 3], ['#', 15, 14, 15, 3], ['=', 20, 11, 5]],
       foes: [['urgente', 20, 14], ['urgente', 28, 14], ['jato', 22.5, 11]],
       decor: [['d_mesa2', 6, 14], ['d_janela', 7, 9], ['d_quadro', 18, 8], ['d_mesa', 27, 14]],
-      signs: [[3, 5, '{tiro} GRAMPEIA'], [18, 4, 'MIRE EM 8 DIREÇÕES\nCOM {mover}']],
+      signs: [[3, 5, '{tiro} GRAMPEIA'], [18, 4, 'MIRE COM {alvo}']],
       radio: [[2, 'duda', 'GRAMPEADOR É FERRAMENTA HOMOLOGADA. SENTA O DEDO.']],
     },
     { // drone, plataformas e descer
@@ -32,7 +32,7 @@ export const fase1: LevelData = {
       tiles: [['#', 0, 14, 28, 3], ['=', 8, 11, 4]],
       foes: [['matricial', 20, 14], ['perguntinha', 26, 14]],
       decor: [['d_cartaz', 5, 11], ['d_mesa', 10, 14], ['d_janela', 14, 9], ['d_estante', 25, 14]],
-      signs: [[4, 5, '↓ DEITA\n{mira} MIRA PARADO']],
+      signs: [[4, 5, '↓ DEITA\n{mira} MIRA PARADO'], [18, 5, '{especial}\nSOLTA O ESPECIAL DA ARMA']],
       radio: [[5, 'duda', 'MATRICIAL. BARULHENTA, MAS PREVISÍVEL: AGULHA ALTA, DEITA. BAIXA, PULA.']],
     },
     { // fila 1

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ensureTheme } from '../art/atlas';
 import { audio } from '../audio/audio';
-import { input } from '../input/input';
+import { input, type MenuInput } from '../input/input';
 import type { ThemeId } from '../sim/level';
 import { ScreenPainter } from '../ui/painter';
 
@@ -50,14 +50,31 @@ export interface MenuItem { label: () => string; ok?: () => void; side?: (dir: n
 /** Lista vertical navegável; usada em todos os menus. */
 export class Menu {
   at = 0;
+  private x = 0;
+  private y = 0;
+  private gap = 0;
+  private lastX = 0;
+  private lastY = 0;
   constructor(public items: MenuItem[]) {}
-  step(m: { x: number; y: number; ok: boolean }): void {
+  step(m: MenuInput): void {
+    // O cursor só escolhe quando se mexe, para não brigar com as setas. Usa a posição do último draw().
+    const row = Math.floor((m.my - this.y + 7) / (this.gap || 1));
+    const over = this.gap > 0 && row >= 0 && row < this.items.length && Math.abs(m.mx - this.x) < 110;
+    if (over && (m.click || m.mx !== this.lastX || m.my !== this.lastY) && row !== this.at) { this.at = row; audio.sfx('menu'); }
+    this.lastX = m.mx; this.lastY = m.my;
+    if (m.click && over) {
+      const it = this.items[this.at];
+      // Em volume e fase, clicar na metade esquerda diminui e na direita aumenta.
+      if (it.side) { it.side(m.mx < this.x ? -1 : 1); audio.sfx('menu'); } else if (it.ok) { audio.sfx('ok'); it.ok(); }
+      return;
+    }
     if (m.y) { this.at = (this.at + m.y + this.items.length) % this.items.length; audio.sfx('menu'); }
     const it = this.items[this.at];
     if (m.x && it.side) { it.side(m.x); audio.sfx('menu'); }
     if (m.ok) { if (it.ok) { audio.sfx('ok'); it.ok(); } else if (it.side) { it.side(1); audio.sfx('menu'); } }
   }
   draw(p: ScreenPainter, x: number, y: number, gap = 15): void {
+    this.x = x; this.y = y; this.gap = gap;
     this.items.forEach((it, i) => {
       const on = i === this.at, s = it.label();
       if (on) {

@@ -25,7 +25,6 @@ export class TitleScene extends UiScene {
   private menu!: Menu;
   private readonly code = new Konami();
   private konami = false;
-  private coop = false;
   private flash = 0;
   private stage = 0;
   constructor() { super('titulo'); }
@@ -39,10 +38,8 @@ export class TitleScene extends UiScene {
     audio.play('titulo');
   }
   private main(): void {
-    const coop = (): void => { this.coop = !this.coop; };
     this.menu = new Menu([
       { label: () => 'ABRIR CHAMADO', ok: () => this.levels() },
-      { label: () => `JOGADORES: ${this.coop ? '2 (TÉO E DUDA)' : '1'}`, side: coop },
       { label: () => 'OPÇÕES', ok: () => this.scene.start('opcoes') },
       { label: () => 'CONTROLES', ok: () => this.scene.start('controles') },
     ]);
@@ -64,8 +61,7 @@ export class TitleScene extends UiScene {
     this.menu.at = 1;
   }
   private start(id: string): void {
-    input.coop = this.coop;
-    const run = newRun(DIFFICULTIES.find(d => d.id === id)!, this.konami, this.coop);
+    const run = newRun(DIFFICULTIES.find(d => d.id === id)!, this.konami);
     this.scene.start('cena', { n: this.stage, run });
   }
 
@@ -84,7 +80,7 @@ export class TitleScene extends UiScene {
     const m = input.menu();
     // No controle, B e A fazem parte do código: não podem também acionar o menu.
     if (busy) m.ok = m.back = false;
-    if (m.back && this.menu.items.length !== 4) this.main();
+    if (m.back) this.main();
     const y = 34 + Math.sin(p.t * 0.04) * 2;
     p.title('TICKET ZERO', 240, y, 5, this.flash > 0 && this.flash % 10 < 5 ? 0xfff27a : 0xf4f4f0, 0xe04848);
     p.text('847 CHAMADOS. 1 GRAMPEADOR. SEXTA, 17H59.', 240, y + 68, 0xf0a050);
@@ -96,7 +92,7 @@ export class TitleScene extends UiScene {
     if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS! O RH NÃO PODE SABER.', 240, 214, 0xfff27a); }
     else if (this.konami) p.text('♥ X 30', 240, 214, 0xe04848);
     p.text(`RECORDE ${save.hiscore}`, 240, 12, 0xd8dce8);
-    if (!this.menu.items[this.menu.at].hint) p.text(`SETAS ESCOLHEM  ${input.label('jump')} CONFIRMA`, 240, 256, 0x9aa0ae);
+    if (!this.menu.items[this.menu.at].hint) p.text(`MOUSE OU SETAS ESCOLHEM  ${input.label('jump')} CONFIRMA`, 240, 256, 0x9aa0ae);
     this.menu.step(m);
   }
 }
@@ -118,7 +114,7 @@ export class OptionsScene extends UiScene {
   }
 }
 
-/** Remapeamento: três colunas (teclado J1, teclado J2, gamepad). */
+/** Remapeamento: três colunas (tecla 1, tecla 2, gamepad). */
 export class ControlsScene extends UiScene {
   private row = 0;
   private col = 0;
@@ -140,10 +136,10 @@ export class ControlsScene extends UiScene {
   protected frame(n: number): void {
     const p = this.p, rows = ACTIONS.length + 2;
     p.title('CONTROLES', 240, 14, 3, 0xf4f4f0);
-    p.rect(30, 54, 420, 182, 0x181420, 0.78);
-    ['JOGADOR 1', 'JOGADOR 2', 'GAMEPAD'].forEach((s, i) => p.text(s, 210 + i * 90, 66, 0xf0a050));
+    p.rect(30, 54, 420, 194, 0x181420, 0.78);
+    ['TECLA 1', 'TECLA 2', 'GAMEPAD'].forEach((s, i) => p.text(s, 210 + i * 90, 66, 0xf0a050));
     ACTIONS.forEach((a, i) => {
-      const y = 82 + i * 15;
+      const y = 82 + i * 14;
       p.left(ACTION_NAMES[a], 44, y - 5, this.row === i ? 0xffffff : 0xd8dce8);
       for (let c = 0; c < 3; c++) {
         const on = this.row === i && this.col === c;
@@ -153,18 +149,24 @@ export class ControlsScene extends UiScene {
       }
     });
     ['RESTAURAR PADRÃO', 'VOLTAR'].forEach((s, i) => {
-      const y = 206 + i * 16;
+      const y = 222 + i * 15;
       if (this.row === ACTIONS.length + i) p.rect(180, y - 7, 120, 13, 0xe04848);
       p.text(s, 240, y);
     });
-    p.text('TÉO TAMBÉM PULA COM ESPAÇO E ATIRA COM J. SOZINHO, WASD VALE.', 240, 243, 0xd8dce8);
+    p.left('MOUSE: ESQUERDO ATIRA, DIREITO ESPECIAL', 44, 201, 0x9aa0ae);
     p.text(this.waiting ? 'ESC CANCELA' : `${input.label('jump')} TROCA  ${input.label('pause')} VOLTA`, 240, 256, 0xfff27a);
     if (this.waiting) { this.waiting -= n; if (this.waiting <= 0) { this.waiting = 0; input.capture = null; } input.flush(); return; }
     const m = input.menu();
     if (m.back) { this.scene.start('titulo'); return; }
     if (m.y) { this.row = (this.row + m.y + rows) % rows; audio.sfx('menu'); }
     if (m.x) { this.col = (this.col + m.x + 3) % 3; audio.sfx('menu'); }
-    if (!m.ok) return;
+    if (m.click) {
+      const r = Math.floor((m.my - 75) / 14), c = Math.floor((m.mx - 165) / 90);
+      const foot = Math.floor((m.my - 215) / 15);
+      if (r >= 0 && r < ACTIONS.length && c >= 0 && c < 3) { this.row = r; this.col = c; }
+      else if ((foot === 0 || foot === 1) && Math.abs(m.mx - 240) < 60) this.row = ACTIONS.length + foot;
+      else return;
+    } else if (!m.ok) return;
     audio.sfx('ok');
     if (this.row < ACTIONS.length) this.listen(ACTIONS[this.row]);
     else if (this.row === ACTIONS.length) input.reset();

@@ -8,6 +8,8 @@ export interface Weapon {
   rate: number;
   sfx: string;
   fire(w: World, owner: number, s: Shot): void;
+  /** Botão direito: `tick` roda por `steps` passos, com t a partir de 0. */
+  special: { name: string; steps: number; tick(w: World, owner: number, s: Shot, t: number): void };
 }
 
 /** Dispara um projétil do jogador girado em `spread` radianos em relação à mira. */
@@ -25,16 +27,44 @@ export const PLAYER_SHOTS: Record<PlayerShot, { w: number; h: number; dmg: numbe
   format: { w: 12, h: 12, dmg: 3, life: 90, frame: 'b_format', blast: 38, spin: 0.15 },
 };
 
+/** Projéteis em volta do jogador, sem depender da mira. */
+function ring(w: World, owner: number, s: Shot, kind: PlayerShot, speed: number, n: number, turn = 0): void {
+  for (let i = 0; i < n; i++) shoot(w, owner, s, kind, speed, turn + (i * Math.PI * 2) / n);
+}
+
 export const WEAPONS: Record<WeaponId, Weapon> = {
-  G: { name: 'GRAMPEADOR', rate: 9, sfx: 'grampo', fire: (w, o, s) => shoot(w, o, s, 'grampo', 6.5) },
+  G: {
+    name: 'GRAMPEADOR', rate: 9, sfx: 'grampo', fire: (w, o, s) => shoot(w, o, s, 'grampo', 6.5),
+    special: { name: 'GRAMPO PRA TODO LADO', steps: 13, tick: (w, o, s, t) => { if (t % 6 === 0) ring(w, o, s, 'grampo', 6.5, 16, t * 0.03); } },
+  },
   M: {
     name: 'TECLADO MECÂNICO', rate: 5, sfx: 'tecla',
     fire: (w, o, s) => shoot(w, o, s, 'tecla', 7.5, w.rng.range(-0.05, 0.05)),
+    special: { name: 'CTRL+ALT+DEL', steps: 48, tick: (w, o, s, t) => { if (t % 2 === 0) shoot(w, o, s, 'tecla', 8, w.rng.range(-0.22, 0.22)); } },
   },
   S: {
     name: 'AR COMPRIMIDO', rate: 15, sfx: 'ar',
     fire: (w, o, s) => { for (let i = -2; i <= 2; i++) shoot(w, o, s, 'ar', 6, i * 0.2); },
+    special: {
+      name: 'LIMPEZA GERAL', steps: 9,
+      tick: (w, o, s, t) => {
+        if (t === 0) w.foeShots.clear(); // o sopro leva embora os tiros inimigos
+        if (t % 8 === 0) ring(w, o, s, 'ar', 6, 20, t * 0.02);
+      },
+    },
   },
-  L: { name: 'LASER DE APRESENTAÇÃO', rate: 15, sfx: 'laser', fire: (w, o, s) => shoot(w, o, s, 'laser', 9) },
-  F: { name: 'FORMAT C:', rate: 26, sfx: 'format', fire: (w, o, s) => shoot(w, o, s, 'format', 4) },
+  L: {
+    name: 'LASER DE APRESENTAÇÃO', rate: 15, sfx: 'laser', fire: (w, o, s) => shoot(w, o, s, 'laser', 9),
+    special: {
+      name: 'SÓ MAIS 90 SLIDES', steps: 24,
+      tick: (w, o, s, t) => {
+        if (t % 6) return;
+        for (const k of [-12, 0, 12]) shoot(w, o, { ...s, x: s.x - s.dy * k, y: s.y + s.dx * k }, 'laser', 9);
+      },
+    },
+  },
+  F: {
+    name: 'FORMAT C:', rate: 26, sfx: 'format', fire: (w, o, s) => shoot(w, o, s, 'format', 4),
+    special: { name: 'FORMATAÇÃO COMPLETA', steps: 25, tick: (w, o, s, t) => { if (t % 6 === 0) shoot(w, o, s, 'format', 4.5, (t / 6 - 2) * 0.25); } },
+  },
 };

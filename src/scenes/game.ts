@@ -62,6 +62,7 @@ export class GameScene extends Phaser.Scene {
     audio.play(`fase${d.level + 1}` as SongId);
     this.cameras.main.fadeIn(250);
     input.flush();
+    input.usingMouse = false; // o clique que passou a cena não deve prender a mira no cursor
     // Aba escondida: pausa sozinho. O ouvinte é global, então precisa sair junto com a cena.
     const hide = (): void => this.pause();
     this.game.events.on(Phaser.Core.Events.HIDDEN, hide);
@@ -127,7 +128,7 @@ export class GameScene extends Phaser.Scene {
       this.wp.t++;
       if (this.intro > 0) this.intro--;
       const pilot = GameScene.pilot, frozen = this.world.hitstop > 0;
-      this.world.step(this.world.players.map((_, i) => (pilot ? pilot(this.world, i) : input.read(i))));
+      this.world.step(this.world.players.map((_, i) => (pilot ? pilot(this.world, i) : input.read())));
       if (!frozen) input.endStep(); // na micropausa de impacto o comando espera, não se perde
       if (this.afterStep()) return;
     }
@@ -142,7 +143,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.bossTiles && (w.state === 'boss')) { this.bossTiles = true; this.paintTiles(); }
     if (w.boss && this.data_.level === 4 && w.state === 'boss' && w.grid.at(w.boss.bx / TILE, 14) === T.BELT_L && this.layer.getTileAt(w.boss.bx / TILE, 14)?.index !== TILES.belt) this.paintTiles();
     if (w.state === 'clear' && w.clearT > 230) {
-      // Quem caiu em co-op volta na próxima fase com uma vida.
+      // Cair junto com o chefe conta como vitória: segue com uma vida.
       for (const p of w.run.players) if (p.lives <= 0) p.lives = 1;
       this.scene.start('cena', { n: this.data_.level + 1, run: this.data_.run });
       return true;
@@ -183,7 +184,7 @@ export class GameScene extends Phaser.Scene {
     r.continues--;
     r.stats.continues++;
     r.score = 0;
-    for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; }
+    for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; p.charge = 100; }
     this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god } } satisfies GameData);
   }
   private stepOver(delta: number): void {
@@ -247,14 +248,16 @@ export class GameScene extends Phaser.Scene {
     p.t = this.wp.t;
     p.begin();
     p.rect(0, 0, 480, 17, 0x181420, 0.75);
-    r.players.forEach((s, i) => {
-      const x = i ? 372 : 4;
-      if (i) p.sprite('ui_vida', x + 6, 8, false, false, s.lives ? 1 : 0.4); else p.sprite('ui_vida', x + 6, 8);
-      p.left(`X${s.lives}`, x + 14, 2, s.lives > 1 ? 0xf4f4f0 : 0xff7070);
-      p.left(r.players.length > 1 ? `${i ? 'DUDA' : 'TÉO'}: ${s.weapon}` : WEAPONS[s.weapon].name, x + 36, 2, 0xfff27a);
-    });
+    const s = r.players[0], full = s.charge >= 100;
+    p.sprite('ui_vida', 10, 8);
+    p.left(`X${s.lives}`, 18, 2, s.lives > 1 ? 0xf4f4f0 : 0xff7070);
+    p.left(WEAPONS[s.weapon].name, 40, 2, 0xfff27a);
+    p.rect(0, 17, 92, 11, 0x181420, 0.75);
+    p.left('ESPECIAL', 4, 16, full && p.t % 40 < 25 ? 0xfff27a : 0x9aa0ae);
+    p.rect(56, 20, 32, 5, 0x4a4460);
+    p.rect(56, 20, 32 * (s.charge / 100), 5, full ? 0xfff27a : 0x3aa0d8);
     p.text(String(r.score).padStart(7, '0'), 240, 7);
-    if (r.players.length === 1) p.left(`REC ${Math.max(save.hiscore, r.score)}`, 400, 2, 0x9aa0ae);
+    p.left(`REC ${Math.max(save.hiscore, r.score)}`, 400, 2, 0x9aa0ae);
     if (w.time >= 0 && w.state === 'play') {
       const s = Math.ceil(w.time / 60), hot = s <= 20;
       p.sprite('p_relogio', 300, 9);
@@ -284,12 +287,12 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.showDebug) {
       const n = w.shots.count() + w.foeShots.count();
-      p.rect(2, 20, 150, 62, 0x000000, 0.7);
-      p.left(`FPS ${this.game.loop.actualFps.toFixed(0)}  PASSO ${w.tick}`, 5, 22, 0x70e070);
-      p.left(`OBJETOS ${w.liveObjects()}  TIROS ${n}`, 5, 34, 0x70e070);
-      p.left(`INIMIGOS ${w.enemies.count()}  IMGS ${this.wp.used}`, 5, 46, 0x70e070);
-      p.left(`PARTÍCULAS ${w.particles.count()}`, 5, 58, 0x70e070);
-      p.left(`X ${(w.players[0].x / TILE).toFixed(1)} Y ${(w.players[0].y / TILE).toFixed(1)}`, 5, 70, 0x70e070);
+      p.rect(2, 30, 150, 62, 0x000000, 0.7);
+      p.left(`FPS ${this.game.loop.actualFps.toFixed(0)}  PASSO ${w.tick}`, 5, 32, 0x70e070);
+      p.left(`OBJETOS ${w.liveObjects()}  TIROS ${n}`, 5, 44, 0x70e070);
+      p.left(`INIMIGOS ${w.enemies.count()}  IMGS ${this.wp.used}`, 5, 56, 0x70e070);
+      p.left(`PARTÍCULAS ${w.particles.count()}`, 5, 68, 0x70e070);
+      p.left(`X ${(w.players[0].x / TILE).toFixed(1)} Y ${(w.players[0].y / TILE).toFixed(1)}`, 5, 80, 0x70e070);
     }
     this.debug?.draw(p);
     p.end();

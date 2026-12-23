@@ -30,7 +30,7 @@ teclado/gamepad/toque -> InputManager -> [ sim: World.step() a 60 Hz ] -> Painte
 3. **Fases 2 a 5** com mecânicas e chefes.
 4. **Casca do jogo**: título, opções, remapeamento, cutscenes, continues, créditos, som, save.
 5. **Qualidade**: testes, robô de ponta a ponta, desempenho, vazamentos, build, README.
-6. **Extras**: co-op local e toque.
+6. **Extras**: toque. (O co-op local existiu e foi removido a pedido; o mouse com especiais entrou no lugar.)
 
 ## Riscos e como serão tratados
 - *Jogador preso*: uma busca automática usa a física real para provar que cada fase tem caminho.

@@ -9,11 +9,10 @@ export const DIFFICULTIES: Difficulty[] = [
     lives: 3, hits: 1, continues: 1, speed: 1.25, wait: 0.7, bossHp: 1.3, score: 2 },
 ];
 
-export function newRun(diff: Difficulty, konami = false, coop = false): Run {
-  const p = (): Run['players'][number] => ({ lives: konami ? 30 : diff.lives, weapon: 'G' });
+export function newRun(diff: Difficulty, konami = false): Run {
   return {
     diff, konami, score: 0, continues: diff.continues,
-    players: coop ? [p(), p()] : [p()],
+    players: [{ lives: konami ? 30 : diff.lives, weapon: 'G', charge: 100 }],
     stats: { kills: 0, shots: 0, hits: 0, deaths: 0, steps: 0, continues: 0 },
   };
 }

@@ -1,7 +1,7 @@
-import { FEEL, TILE, VIEW_H, VIEW_W } from './const';
+import { FEEL, TILE } from './const';
 import { isSolid, moveX, moveY, T, under, type Body } from './physics';
 import type { Input, Painter, Run } from './types';
-import { WEAPONS } from './weapons';
+import { WEAPONS, type Shot, type Weapon } from './weapons';
 import type { World } from './world';
 import type { Surface } from './props';
 
@@ -20,15 +20,13 @@ export const LEGS = ['stand', 'r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'j
 export type LegId = (typeof LEGS)[number];
 
 // Nomes prontos para não montar strings a cada frame.
-const FRAMES = [0, 1].map(i => {
-  const who = i === 0 ? 'teo' : 'duda';
-  const m = {} as Record<AimId, Record<LegId, string>>;
-  for (const a of Object.keys(AIMS) as AimId[]) {
-    m[a] = {} as Record<LegId, string>;
-    for (const l of LEGS) m[a][l] = `${who}_${a}_${l}`;
-  }
-  return { m, dead: `${who}_dead` };
-});
+const FRAMES = {} as Record<AimId, Record<LegId, string>>;
+for (const a of Object.keys(AIMS) as AimId[]) {
+  FRAMES[a] = {} as Record<LegId, string>;
+  for (const l of LEGS) FRAMES[a][l] = `teo_${a}_${l}`;
+}
+/** Altura do ombro: centro da mira pelo mouse. */
+const SHOULDER = 17;
 
 export class Player implements Body {
   x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0;
@@ -53,6 +51,11 @@ export class Player implements Body {
   private dropT = 0;
   private cool = 0;
   private walk = 0;
+  private special: Weapon['special'] | null = null;
+  private specialT = 0;
+  /** Direção do ombro até o cursor. */
+  private mdx = 1;
+  private mdy = 0;
 
   constructor(readonly index: number, readonly s: Run['players'][number], private maxHits: number) {
     this.hits = maxHits;
@@ -73,7 +76,11 @@ export class Player implements Body {
 
     const lock = i.lock && this.grounded;
     this.prone = this.grounded && i.y > 0 && i.x === 0 && !lock;
-    if (i.x !== 0) this.dir = i.x;
+    if (i.mouse) {
+      const dx = i.mx + w.cam.x - this.x, dy = i.my + w.cam.y - (this.y - SHOULDER), d = Math.hypot(dx, dy) || 1;
+      this.mdx = dx / d; this.mdy = dy / d;
+      this.dir = dx < 0 ? -1 : 1;
+    } else if (i.x !== 0) this.dir = i.x;
 
     const slow = this.clingers > 0 ? 0.45 : 1;
     const want = lock || this.prone ? 0 : i.x * FEEL.run * slow;
@@ -103,7 +110,8 @@ export class Player implements Body {
     this.physics(w);
     this.aim = this.pickAim(i, lock);
     this.setHurt();
-    this.shoot(w, i);
+    this.stepSpecial(w, i);
+    if (!this.special) this.shoot(w, i);
     this.walk = this.grounded && Math.abs(this.vx) > 0.3 ? this.walk + Math.abs(this.vx) * 0.13 : 0;
   }
 
@@ -160,6 +168,8 @@ export class Player implements Body {
 
   private pickAim(i: Input, lock: boolean): AimId {
     if (this.prone) return 'p';
+    // O tiro sai livre para o cursor; o desenho usa a mais próxima das 8 poses.
+    if (i.mouse) return (['u', 'du', 'f', 'dd', 'd'] as const)[Math.round(Math.atan2(this.mdy, Math.abs(this.mdx)) / (Math.PI / 4)) + 2];
     if (i.y < 0) return i.x !== 0 ? 'du' : 'u';
     if (i.y > 0) return i.x !== 0 ? 'dd' : this.grounded && !lock ? 'f' : 'd';
     return 'f';
@@ -173,14 +183,38 @@ export class Player implements Body {
     h.h = this.prone ? 8 : 20;
   }
 
+  private muzzle(i: Input): Shot {
+    if (i.mouse && !this.prone) return { x: this.x + this.mdx * 17, y: this.y - SHOULDER + this.mdy * 17, dx: this.mdx, dy: this.mdy };
+    const a = AIMS[this.aim];
+    return { x: this.x + a.mx * this.dir, y: this.y + a.my, dx: a.dx * this.dir, dy: a.dy };
+  }
+
+  private stepSpecial(w: World, i: Input): void {
+    if (i.specialPressed && !this.special) {
+      if (this.s.charge < 100) w.sfx('vazio');
+      else {
+        this.s.charge = 0;
+        this.special = WEAPONS[this.s.weapon].special;
+        this.specialT = 0;
+        this.invuln = Math.max(this.invuln, 45); // saída de emergência: também salva quem está cercado
+        w.sfx('especial');
+        w.shake(4);
+        w.float(this.special.name, this.x, this.y - 44);
+      }
+    }
+    if (!this.special) return;
+    this.special.tick(w, this.index, this.muzzle(i), this.specialT);
+    if (++this.specialT >= this.special.steps) this.special = null;
+  }
+
   private shoot(w: World, i: Input): void {
     if (this.cool > 0) this.cool--;
     // Apertar repetidamente dispara um pouco antes do intervalo automático.
     if (!i.fire && !i.firePressed) return;
     if (this.cool > (i.firePressed ? 4 : 0)) return;
-    const a = AIMS[this.aim], g = WEAPONS[this.s.weapon];
+    const g = WEAPONS[this.s.weapon];
     this.cool = g.rate;
-    g.fire(w, this.index, { x: this.x + a.mx * this.dir, y: this.y + a.my, dx: a.dx * this.dir, dy: a.dy });
+    g.fire(w, this.index, this.muzzle(i));
     w.run.stats.shots++;
     w.sfx(g.sfx);
   }
@@ -204,6 +238,7 @@ export class Player implements Body {
     this.vy = -4;
     this.clingers = 0;
     this.ride = null;
+    this.special = null;
     this.s.lives--;
     this.s.weapon = 'G';
     w.run.stats.deaths++;
@@ -228,25 +263,17 @@ export class Player implements Body {
     this.out = false;
     this.hits = this.maxHits;
     this.invuln = FEEL.invuln;
-    let x = this.safeX, y = this.safeY;
-    // Se a câmera já passou do chão seguro (co-op ou chefe), volta junto do parceiro.
-    const c = w.cam;
-    if (x < c.x + 8 || x > c.x + VIEW_W - 8 || y < c.y || y > c.y + VIEW_H + 8) {
-      const mate = w.players.find(p => p !== this && p.alive);
-      if (mate) { x = mate.safeX; y = mate.safeY; }
-    }
-    this.place(x, y);
+    this.place(this.safeX, this.safeY);
     this.grounded = true;
     w.sfx('renasce');
   }
 
   draw(p: Painter): void {
     if (this.out) return;
-    const f = FRAMES[this.index];
-    if (this.dead) { p.sprite(f.dead, this.x, this.y - 12, this.dir < 0, false, 1, this.dead * 0.12 * -this.dir); return; }
+    if (this.dead) { p.sprite('teo_dead', this.x, this.y - 12, this.dir < 0, false, 1, this.dead * 0.12 * -this.dir); return; }
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
-    const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[1 + (Math.floor(this.walk) % 8)] : 'stand';
-    p.foot(f.m[this.aim][leg], this.x, this.y, this.dir < 0);
+    const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
+    p.foot(FRAMES[this.aim][leg], this.x, this.y, this.dir < 0);
     if (this.hits > 1) p.sprite('ui_cafe', this.x - this.dir * 12, this.y - 34 + Math.sin(p.t * 0.1) * 2);
   }
 }

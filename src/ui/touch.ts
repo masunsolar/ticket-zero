@@ -7,7 +7,8 @@ const CSS = `
 #touch .dir{left:3vw;bottom:5vh;width:min(38vh,30vw);aspect-ratio:1;font-size:26px}
 #touch .jump{right:3vw;bottom:6vh;width:18vh;height:18vh}
 #touch .fire{right:calc(3vw + 20vh);bottom:3vh;width:18vh;height:18vh}
-#touch .lock{right:calc(3vw + 8vh);bottom:27vh;width:13vh;height:13vh;font-size:12px}
+#touch .special{right:3vw;bottom:27vh;width:13vh;height:13vh;font-size:12px}
+#touch .lock{right:calc(3vw + 17vh);bottom:24vh;width:13vh;height:13vh;font-size:12px}
 #touch .pause{right:3vw;top:9vh;width:11vh;height:11vh}`;
 
 const set = (a: Action, on: boolean): void => { if (on) input.press(`T:${a}`); else input.release(`T:${a}`); };
@@ -24,10 +25,10 @@ export function setupTouch(): void {
       return e;
     };
     dpad(add('dir', '✥'));
-    const buttons: [Action, string][] = [['jump', 'A'], ['fire', 'B'], ['lock', 'MIRA'], ['pause', 'II']];
+    const buttons: [Action, string][] = [['jump', 'A'], ['fire', 'B'], ['special', 'ESP'], ['lock', 'MIRA'], ['pause', 'II']];
     for (const [a, text] of buttons) {
       const e = add(a, text);
-      const on = (v: boolean) => (ev: PointerEvent): void => { ev.preventDefault(); input.usingTouch = true; e.classList.toggle('on', v); set(a, v); };
+      const on = (v: boolean) => (ev: PointerEvent): void => { ev.preventDefault(); input.usingTouch = true; input.usingMouse = false; e.classList.toggle('on', v); set(a, v); };
       e.addEventListener('pointerdown', on(true));
       e.addEventListener('pointerup', on(false));
       e.addEventListener('pointercancel', on(false));
@@ -44,7 +45,7 @@ function dpad(e: HTMLElement): void {
   };
   const move = (ev: PointerEvent): void => {
     ev.preventDefault();
-    input.usingTouch = true;
+    input.usingTouch = true; input.usingMouse = false;
     const r = e.getBoundingClientRect(), x = ev.clientX - r.x - r.width / 2, y = ev.clientY - r.y - r.height / 2;
     if (Math.hypot(x, y) < r.width * 0.12) { apply(0, 0); return; }
     const o = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * (Math.PI / 4);

@@ -1,18 +1,18 @@
 import { persist, save } from '../save';
+import { VIEW_H, VIEW_W } from '../sim/const';
 import { noInput, type Input } from '../sim/types';
 
-export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'lock', 'pause'] as const;
+export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'special', 'lock', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_NAMES: Record<Action, string> = {
-  left: 'ESQUERDA', right: 'DIREITA', up: 'CIMA', down: 'BAIXO', jump: 'PULAR', fire: 'ATIRAR', lock: 'MIRAR PARADO', pause: 'PAUSA',
+  left: 'ESQUERDA', right: 'DIREITA', up: 'CIMA', down: 'BAIXO', jump: 'PULAR', fire: 'ATIRAR', special: 'ESPECIAL', lock: 'MIRAR PARADO', pause: 'PAUSA',
 };
+/** Duas teclas por ação: setas ou WASD, à escolha. */
 const KEYS: [Record<Action, string>, Record<Action, string>] = [
-  { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyX', fire: 'KeyZ', lock: 'KeyC', pause: 'Escape' },
-  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'KeyG', fire: 'KeyF', lock: 'KeyH', pause: 'KeyP' },
+  { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyX', fire: 'KeyZ', special: 'KeyV', lock: 'KeyC', pause: 'Escape' },
+  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', fire: 'KeyJ', special: 'KeyK', lock: 'ShiftLeft', pause: 'KeyP' },
 ];
-/** Atalhos do jogador 1 além das teclas remapeáveis. O J deixa atirar com a mão que não está no WASD. */
-const EXTRA: Partial<Record<Action, string>> = { jump: 'Space', fire: 'KeyJ' };
-const PAD: Record<Action, number> = { left: 14, right: 15, up: 12, down: 13, jump: 0, fire: 2, lock: 5, pause: 9 };
+const PAD: Record<Action, number> = { left: 14, right: 15, up: 12, down: 13, jump: 0, fire: 2, special: 3, lock: 5, pause: 9 };
 const RAW: Record<string, string> = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyB: 'B', KeyA: 'A',
   'T:up': 'U', 'T:down': 'D', 'T:left': 'L', 'T:right': 'R', 'T:fire': 'B', 'T:jump': 'A' };
 const RAW_PAD: Record<number, string> = { 12: 'U', 13: 'D', 14: 'L', 15: 'R', 1: 'B', 0: 'A' };
@@ -25,11 +25,13 @@ const PAD_LABELS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'SELECT', 'START
 export const keyLabel = (code: string): string => LABELS[code] ?? code.replace(/^(Key|Digit|Numpad)/, '').toUpperCase().slice(0, 10);
 export const padLabel = (b: number): string => PAD_LABELS[b] ?? `BOTÃO ${b}`;
 
+export interface MenuInput { x: number; y: number; ok: boolean; back: boolean; any: boolean; click: boolean; mx: number; my: number }
+
 /** O mapeamento vem do localStorage, que pode estar incompleto ou adulterado. */
 const complete = (m: Partial<Record<Action, unknown>> | null | undefined, type: 'string' | 'number'): boolean =>
   !!m && ACTIONS.every(a => typeof m[a] === type);
 
-const TOUCH_LABELS: Record<Action, string> = { left: '←', right: '→', up: '↑', down: '↓', jump: 'A', fire: 'B', lock: 'MIRA', pause: 'II' };
+const TOUCH_LABELS: Record<Action, string> = { left: '←', right: '→', up: '↑', down: '↓', jump: 'A', fire: 'B', special: 'ESP', lock: 'MIRA', pause: 'II' };
 /**
  * Entrada única para o jogo inteiro: os ouvintes são registrados uma vez e nunca por cena,
  * então reiniciar fases não acumula listeners.
@@ -45,7 +47,11 @@ class InputManager {
   readonly raw: string[] = [];
   /** Recebe a próxima tecla ou botão na tela de remapeamento. */
   capture: ((key: string | null, button: number | null) => void) | null = null;
-  coop = false;
+  /** Liga no clique e desliga ao atirar por teclado, gamepad ou toque. */
+  usingMouse = false;
+  /** Cursor em pixels da tela do jogo. */
+  mx = 0;
+  my = 0;
   private down = new Set<string>();
   private latch = new Set<string>();
 
@@ -55,9 +61,26 @@ class InputManager {
       if (/^(Arrow|Space|Tab|Enter|F[23]$)/.test(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.usingPad = this.usingTouch = false;
+      if (this.keys.some(k => k.fire === e.code || k.special === e.code)) this.usingMouse = false;
       this.press(e.code);
     });
     window.addEventListener('keyup', e => this.down.delete(e.code));
+    // Só o mouse de verdade: o toque tem botões próprios.
+    const move = (e: PointerEvent): void => {
+      const r = document.querySelector('canvas')?.getBoundingClientRect();
+      if (e.pointerType !== 'mouse' || !r) return;
+      this.mx = ((e.clientX - r.left) / r.width) * VIEW_W;
+      this.my = ((e.clientY - r.top) / r.height) * VIEW_H;
+    };
+    window.addEventListener('pointermove', move);
+    // mousedown, e não pointerdown: só ele avisa de um segundo botão com o primeiro ainda apertado.
+    window.addEventListener('mousedown', e => {
+      if (this.usingTouch || (e.button !== 0 && e.button !== 2)) return;
+      this.usingPad = false; this.usingMouse = true;
+      this.down.add(`M${e.button}`); this.latch.add(`M${e.button}`);
+    });
+    window.addEventListener('mouseup', e => this.down.delete(`M${e.button}`));
+    window.addEventListener('contextmenu', e => e.preventDefault()); // o botão direito é o especial
     // Sem isto, trocar de janela com uma tecla apertada deixaria o Téo correndo sozinho.
     window.addEventListener('blur', () => this.down.clear());
   }
@@ -93,59 +116,48 @@ class InputManager {
     const code = `P${n}:${i}`;
     if (!on) { this.down.delete(code); return; }
     if (this.down.has(code)) return;
-    this.usingPad = true; this.usingTouch = false;
+    this.usingPad = true; this.usingTouch = this.usingMouse = false;
     if (this.capture) { const c = this.capture; this.capture = null; this.down.add(code); c(null, i); return; }
     this.down.add(code);
     this.latch.add(code);
     if (RAW_PAD[i]) this.raw.push(RAW_PAD[i]);
   }
 
-  private is(set: Set<string>, player: number, a: Action): boolean {
-    if (set.has(this.keys[player][a])) return true;
-    if (player === 0) {
-      const extra = EXTRA[a], wasd = this.keys[1][a];
-      if (extra && set.has(extra) && this.free(extra)) return true;
-      // Sozinho, as teclas do jogador 2 (WASD) também valem para o Téo.
-      if (!this.coop && set.has(wasd) && this.free(wasd, true)) return true;
-    }
-    if (player === 0 && set.has(`T:${a}`)) return true;
-    // Um controle só em co-op: fica com o jogador 2 e o teclado com o 1.
-    const solo = this.coop && !navigator.getGamepads?.()[1];
-    const n = !this.coop ? 0 : solo ? (player === 1 ? 0 : -1) : player;
-    return n >= 0 && set.has(`P${n}:${this.pad[a]}`);
+  private is(set: Set<string>, a: Action): boolean {
+    return set.has(this.keys[0][a]) || set.has(this.keys[1][a]) || set.has(`T:${a}`)
+      || set.has(`P0:${this.pad[a]}`) || set.has(`P1:${this.pad[a]}`);
   }
 
-  /** Um atalho só vale se a tecla não foi escolhida para outra coisa em CONTROLES. */
-  private free(code: string, second = false): boolean {
-    return !ACTIONS.some(a => this.keys[0][a] === code || (!second && this.keys[1][a] === code));
-  }
-
-  private readonly bufs = [noInput(), noInput()];
-  /** Comandos de um jogador para um passo. Chame endStep() depois de ler todos. */
-  read(player: number): Input {
-    const i = this.bufs[player];
-    const on = (a: Action): boolean => this.is(this.down, player, a) || this.is(this.latch, player, a);
+  private readonly buf = noInput();
+  /** Comandos de um passo. Chame endStep() depois de usar. */
+  read(): Input {
+    const i = this.buf, l = this.latch;
+    const on = (a: Action): boolean => this.is(this.down, a) || this.is(l, a);
     i.x = (on('right') ? 1 : 0) - (on('left') ? 1 : 0);
     i.y = (on('down') ? 1 : 0) - (on('up') ? 1 : 0);
-    i.jump = on('jump'); i.fire = on('fire'); i.lock = on('lock');
-    i.jumpPressed = this.is(this.latch, player, 'jump');
-    i.firePressed = this.is(this.latch, player, 'fire');
+    i.jump = on('jump'); i.lock = on('lock');
+    i.fire = on('fire') || this.down.has('M0') || l.has('M0');
+    i.jumpPressed = this.is(l, 'jump');
+    i.firePressed = this.is(l, 'fire') || l.has('M0');
+    i.specialPressed = this.is(l, 'special') || l.has('M2');
+    i.mouse = this.usingMouse; i.mx = this.mx; i.my = this.my;
     return i;
   }
   endStep(): void { this.latch.clear(); }
-  pausePressed(): boolean { return this.is(this.latch, 0, 'pause') || this.is(this.latch, 1, 'pause') || this.latch.has('Enter'); }
+  pausePressed(): boolean { return this.is(this.latch, 'pause') || this.latch.has('Enter'); }
 
   /**
    * Navegação de menus. Setas, Enter e Esc valem sempre, mesmo depois de um remapeamento ruim.
    */
-  menu(): { x: number; y: number; ok: boolean; back: boolean; any: boolean } {
-    const l = this.latch, p = (a: Action): boolean => this.is(l, 0, a) || this.is(l, 1, a) || l.has(`P0:${PAD[a]}`);
+  menu(): MenuInput {
+    const l = this.latch, p = (a: Action): boolean => this.is(l, a) || l.has(`P0:${PAD[a]}`) || l.has(`P1:${PAD[a]}`);
     const r = {
       x: (p('right') || l.has('ArrowRight') ? 1 : 0) - (p('left') || l.has('ArrowLeft') ? 1 : 0),
       y: (p('down') || l.has('ArrowDown') ? 1 : 0) - (p('up') || l.has('ArrowUp') ? 1 : 0),
       ok: l.has('Enter') || l.has('Space') || p('jump') || p('fire'),
-      back: p('pause') || l.has('Escape') || l.has('Backspace') || l.has('P0:1') || l.has('T:pause'),
+      back: p('pause') || l.has('Escape') || l.has('Backspace') || l.has('P0:1') || l.has('P1:1') || l.has('T:pause'),
       any: l.size > 0,
+      click: l.has('M0'), mx: this.mx, my: this.my,
     };
     l.clear();
     return r;
@@ -156,19 +168,24 @@ class InputManager {
   label(a: Action): string { return this.usingTouch ? TOUCH_LABELS[a] : this.usingPad ? padLabel(this.pad[a]) : keyLabel(this.keys[0][a]); }
   /** Troca {pulo}, {tiro}... pelos controles atuais. */
   fill(s: string): string {
-    const keyboard = !this.usingPad && !this.usingTouch;
-    const l = (a: Action): string => {
-      const extra = EXTRA[a];
-      return this.label(a) + (keyboard && extra && this.free(extra) ? `/${keyLabel(extra)}` : '');
-    };
-    const four = (k: Record<Action, string>): string => (['left', 'right', 'up', 'down'] as const).map(a => keyLabel(k[a])).join('');
-    const wasd = !this.coop && (['left', 'right', 'up', 'down'] as const).every(a => this.free(this.keys[1][a], true));
-    return s.replace('{pulo}', l('jump')).replace('{tiro}', l('fire')).replace('{mira}', l('lock'))
-      .replace('{mover}', keyboard ? four(this.keys[0]) + (wasd ? ` OU ${keyLabel(this.keys[1].up)}${keyLabel(this.keys[1].left)}${keyLabel(this.keys[1].down)}${keyLabel(this.keys[1].right)}` : '') : 'DIRECIONAL');
+    const keyboard = !this.usingPad && !this.usingTouch, [k1, k2] = this.keys;
+    const l = (a: Action): string => (keyboard ? `${keyLabel(k1[a])}/${keyLabel(k2[a])}` : this.label(a));
+    const four = (k: Record<Action, string>, order: Action[]): string => order.map(a => keyLabel(k[a])).join('');
+    const arrows = four(k1, ['left', 'right', 'up', 'down']);
+    return s.replace('{pulo}', l('jump')).replace('{mira}', l('lock'))
+      .replace('{tiro}', keyboard ? `CLIQUE OU ${l('fire')}` : l('fire'))
+      .replace('{especial}', keyboard ? `BOTÃO DIREITO OU ${l('special')}` : l('special'))
+      .replace('{alvo}', keyboard ? `O MOUSE OU ${arrows}` : 'O DIRECIONAL')
+      .replace('{mover}', keyboard ? `${arrows} OU ${four(k2, ['up', 'left', 'down', 'right'])}` : 'DIRECIONAL');
   }
 
-  /** Grava a nova tecla; se já era de outra ação do mesmo jogador, as duas trocam de lugar. */
-  bindKey(player: number, a: Action, code: string): void { swap(this.keys[player], a, code); this.store(); }
+  /** Grava a nova tecla; se já era de outra ação, em qualquer coluna, as duas trocam de lugar. */
+  bindKey(col: number, a: Action, code: string): void {
+    const old = this.keys[col][a];
+    for (const m of this.keys) for (const o of ACTIONS) if (m[o] === code) m[o] = old;
+    this.keys[col][a] = code;
+    this.store();
+  }
   bindPad(a: Action, b: number): void { swap(this.pad, a, b); this.store(); }
   reset(): void { this.keys = structuredClone(KEYS); this.pad = { ...PAD }; this.store(); }
   private store(): void { save.keys = this.keys; save.pad = this.pad; persist(); }

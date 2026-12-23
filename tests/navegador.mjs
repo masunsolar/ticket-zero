@@ -37,7 +37,7 @@ async function menus() {
     if (c) { const s = await world(page, w => ({ cp: w.checkpoint, l: w.run.players[0].lives, sc: w.run.score, st: w.state, c: w.run.continues })); check('continue volta do checkpoint', s.cp === 0 && s.l === 30 && s.sc === 0 && s.st === 'play' && s.c === 0, JSON.stringify(s)); }
   }
   check('sem continues, volta ao título', await active(page) === 'titulo');
-  await keys(page, 'ArrowDown', 'ArrowDown', 'Enter'); await page.waitForTimeout(300); await shot('m_opcoes');
+  await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(300); await shot('m_opcoes');
   await keys(page, 'Escape'); await page.waitForTimeout(200);
   await keys(page, 'ArrowUp', 'Enter'); await page.waitForTimeout(300);
   await keys(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter'); await shot('m_controles');
@@ -149,39 +149,61 @@ async function teclas() {
   const n0 = await world(page, w => w.run.stats.shots);
   const n1 = (await hold('KeyJ')).n, n2 = (await hold('KeyZ')).n;
   check('J e Z atiram', n1 > n0 && n2 > n1);
+  check('V e K soltam o especial', await (async () => {
+    for (const k of ['KeyV', 'KeyK']) { await world(page, w => { w.players[0].s.charge = 100; }); await hold(k, 100); if (await world(page, w => w.players[0].s.charge) > 50) return false; }
+    return true;
+  })());
   const m = await page.evaluate(async () => {
     const { input } = await import('/src/input/input.ts');
-    const at = (k, p) => { input.flush(); input.press(k); const r = { ...input.read(p) }; input.release(k); input.flush(); return r; };
-    input.coop = true;
-    const teo = at('KeyD', 0).x, duda = at('KeyD', 1).x, dudaEsp = at('Space', 1).jump, teoEsp = at('Space', 0).jump;
-    input.coop = false;
-    input.bindKey(0, 'lock', 'Space'); input.bindKey(0, 'fire', 'KeyD');
-    const e = at('Space', 0), d = at('KeyD', 0);
+    input.bindKey(0, 'lock', 'Space');
+    const r = [input.keys[0].lock, input.keys[1].jump];
     input.reset();
-    return { teo, duda, dudaEsp, teoEsp, e: [e.lock, e.jump], d: [d.fire, d.x] };
+    return r.join();
   });
-  check('co-op: WASD é só da Duda, Espaço só do Téo; tecla remapeada perde o atalho', JSON.stringify(m) === '{"teo":0,"duda":1,"dudaEsp":false,"teoEsp":true,"e":[true,false],"d":[true,0]}', JSON.stringify(m));
+  check('tecla repetida troca de lugar entre as colunas', m === 'Space,KeyC', m);
   await page.evaluate(() => { const g = window.__game; g.scene.stop('jogo'); g.scene.start('controles'); }); await page.waitForTimeout(500);
   await page.screenshot({ path: 'shots/k_controles.png' });
   check('teclas sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-async function coop() {
+async function mouse() {
   const { browser, page, errors } = await open();
-  await keys(page, 'ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await page.waitForTimeout(300);
-  await keys(page, 'Escape'); await page.waitForTimeout(400);
-  const x0 = await world(page, w => w.players.map(p => p.x));
-  await page.keyboard.down('ArrowRight'); await page.keyboard.down('KeyD'); await page.keyboard.down('KeyF'); await page.waitForTimeout(1000);
-  await page.screenshot({ path: 'shots/x_coop.png' });
-  const x1 = await world(page, w => w.players.map(p => p.x));
-  check('co-op: os dois andam, cada um com seu teclado', x1.length === 2 && x1[0] > x0[0] + 60 && x1[1] > x0[1] + 60, JSON.stringify([x0, x1]));
-  for (const k of ['ArrowRight', 'KeyD', 'KeyF']) await page.keyboard.up(k);
-  await world(page, w => { w.players[1].s.lives = 1; w.players[1].invuln = 0; w.players[1].kill(w); }); await page.waitForTimeout(1700);
-  check('co-op: um cai e o outro segue', await world(page, w => w.players[1].out && w.state === 'play'));
-  await world(page, w => { w.players[0].s.lives = 1; w.players[0].kill(w); }); await page.waitForTimeout(2300);
-  await keys(page, 'Enter'); await page.waitForTimeout(400);
-  check('co-op: continue traz os dois', await world(page, w => w.state === 'play' && w.players.every(p => p.alive && p.s.lives === 3)));
-  check('co-op sem erro', !errors.length, errors.join('|')); await browser.close();
+  const at = (x, y) => page.mouse.move(x * 2, y * 2); // a tela de teste tem o dobro da base
+  const click = async (x, y) => { await at(x, y); await page.waitForTimeout(60); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up(); await page.waitForTimeout(120); };
+  await click(240, 172); // CONTROLES
+  await page.waitForTimeout(300);
+  check('mouse: menu abre CONTROLES', await active(page) === 'controles', await active(page));
+  await click(210, 157); await keys(page, 'KeyT');
+  check('mouse: troca o tiro para T', await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero')).keys[0].fire) === 'KeyT');
+  await page.screenshot({ path: 'shots/w_controles.png' });
+  await click(240, 222); await click(240, 237); await page.waitForTimeout(300);
+  check('mouse: volta ao título', await active(page) === 'titulo', await active(page));
+  await click(240, 138); await click(240, 155); await page.waitForTimeout(400);
+  for (let i = 0; i < 40 && await active(page) === 'cena'; i++) await click(240, 100);
+  await page.waitForTimeout(500);
+  check('mouse: começa a partida e avança a cena', await active(page) === 'jogo', await active(page));
+  await world(page, w => { w.god = true; });
+  const now = () => world(page, w => ({ dir: w.players[0].dir, aim: w.players[0].aim, n: w.run.stats.shots, c: w.players[0].s.charge, x: w.players[0].x, v: w.players[0].vx }));
+  const a = await now();
+  await page.keyboard.down('KeyD'); await page.waitForTimeout(700); await at(20, 60); await page.mouse.down(); await page.waitForTimeout(400);
+  const b = await now();
+  await page.screenshot({ path: 'shots/w_tras.png' });
+  check('mouse: corre para um lado atirando para o outro', b.v > 1 && b.dir === -1 && b.aim === 'du' && b.n > a.n + 1, JSON.stringify([a, b]));
+  await page.keyboard.up('KeyD'); await at(400, 100);
+  await page.mouse.down({ button: 'right' }); await page.waitForTimeout(120); await page.screenshot({ path: 'shots/w_especial.png' });
+  const c = await now();
+  check('mouse: botão direito solta o especial com o esquerdo apertado', c.c < 50 && c.dir === 1, JSON.stringify(c));
+  await page.mouse.up({ button: 'right' }); await page.mouse.up(); await page.waitForTimeout(500);
+  const d = await now(); await page.waitForTimeout(300);
+  check('mouse: soltar para de atirar', d.n === (await now()).n);
+  await keys(page, 'KeyZ', 'ArrowLeft');
+  check('teclado reassume a mira', (await now()).dir === -1);
+  for (const [i, id] of ['G', 'M', 'S', 'L', 'F'].entries()) {
+    await world(page, `(w => { w.shots.clear(); w.players[0].s.weapon = '${id}'; w.players[0].s.charge = 100; })`);
+    await at(400, 110); await page.mouse.click(800, 220, { button: 'right' }); await page.waitForTimeout(330);
+    await page.screenshot({ path: `shots/w_esp${i}.png` }); await page.waitForTimeout(700);
+  }
+  check('mouse sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
 async function toque() {
@@ -207,7 +229,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, coop, toque,  menus, gamepad, velocidade, custo, vazamento };
+const all = { teclas, mouse, toque, menus, gamepad, velocidade, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

@@ -67,7 +67,7 @@ export class CutsceneScene extends UiScene {
 
     const m = input.menu();
     if (m.back) { this.leave(); return; }
-    if (!m.ok) return;
+    if (!m.ok && !m.click) return;
     if (!done) { this.chars = text.length; return; }
     this.chars = 0;
     if (++this.line < s.lines.length) return;
@@ -122,7 +122,7 @@ export class CreditsScene extends UiScene {
     p.foot(`duda_f_r${Math.floor(p.t / 6 + 3) % 8}`, 435, 250);
     if (this.y <= end) {
       p.text(`${input.label('jump')} VOLTA AO TÍTULO`, 240, 258, p.t % 40 < 25 ? 0xffffff : 0x9aa0ae);
-      if (m.ok || m.back) this.scene.start('titulo');
+      if (m.ok || m.click || m.back) this.scene.start('titulo');
     } else if (m.back) this.scene.start('titulo');
   }
 }

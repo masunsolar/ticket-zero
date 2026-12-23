@@ -8,9 +8,12 @@ export interface Input {
   jump: boolean; jumpPressed: boolean;
   fire: boolean; firePressed: boolean;
   lock: boolean;
+  specialPressed: boolean;
+  /** Mira pelo cursor: mx e my são pixels da tela do jogo (480x270). */
+  mouse: boolean; mx: number; my: number;
 }
 export const noInput = (): Input =>
-  ({ x: 0, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false });
+  ({ x: 0, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false, specialPressed: false, mouse: false, mx: 0, my: 0 });
 
 /**
  * O que a simulação sabe sobre desenho. A implementação real usa Phaser (ui/painter.ts);
@@ -52,7 +55,8 @@ export interface Run {
   score: number;
   continues: number;
   konami: boolean;
-  players: { lives: number; weapon: WeaponId }[];
+  /** charge: barra do especial, de 0 a 100. */
+  players: { lives: number; weapon: WeaponId; charge: number }[];
   stats: { kills: number; shots: number; hits: number; deaths: number; steps: number; continues: number };
 }
 

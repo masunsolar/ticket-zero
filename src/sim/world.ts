@@ -230,6 +230,11 @@ export class World {
     const f = this.floats.get();
     f.text = text; f.x = x; f.y = y; f.life = 50;
   }
+  /** Enche a barra do especial. */
+  private charge(n: number): void {
+    const s = this.run.players[0];
+    if (s.charge < 100 && (s.charge = Math.min(100, s.charge + n)) === 100) this.sfx('cheio');
+  }
   addScore(n: number): void { this.run.score += Math.round((n * this.run.diff.score) / 10) * 10; }
 
   // ---------------------------------------------------------------- roteiro da fase
@@ -237,7 +242,6 @@ export class World {
   private clampToCamera(p: Player): void {
     const c = this.cam;
     p.x = Math.max(c.x + 8, Math.min(c.x + VIEW_W - 8, p.x));
-    if (this.players.length > 1 && p.y > c.y + VIEW_H + 60 && this.vertical) p.kill(this);
   }
 
   private camera(): void {
@@ -399,6 +403,7 @@ export class World {
     e.active = false;
     e.def.onDeath?.(e, this);
     this.run.stats.kills++;
+    this.charge(20);
     this.addScore(e.def.score);
     if (e.def.score) this.float(String(e.def.score), e.x, e.y - e.h);
     const d = e.def.debris;
@@ -480,6 +485,7 @@ export class World {
       boss.onHit(i, dmg, this);
       if (boss.flash <= -6) boss.flash = 3; // rajada não pode deixar o chefe branco o tempo todo
       this.run.stats.hits++;
+      this.charge(dmg * 2);
       this.sfx('acerto');
     } else this.sfx('tinido');
   }

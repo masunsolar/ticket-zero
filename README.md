@@ -30,18 +30,22 @@ node tests/navegador.mjs
 
 ## Controles
 
-| Ação | Jogador 1 | Jogador 2 (Duda) | Gamepad |
+| Ação | Mouse | Teclado | Gamepad |
 |---|---|---|---|
-| Mover e mirar | Setas (sozinho, WASD também) | WASD | Direcional ou analógico |
-| Pular | X ou Espaço | G | A |
-| Atirar | Z ou J | F | X |
-| Mirar parado | C | H | RB |
-| Pausar | Esc | P | Start |
+| Mover | | WASD ou setas | Direcional ou analógico |
+| Mirar | Cursor, em qualquer ângulo | Direções, em 8 ângulos | Direcional ou analógico |
+| Pular | | Espaço ou X | A |
+| Atirar | Botão esquerdo | Z ou J | X |
+| Especial | Botão direito | V ou K | Y |
+| Mirar parado | | C ou Shift | RB |
+| Pausar | | Esc ou P | Start |
 
+- A mira segue o cursor a partir do primeiro clique e volta às direções quando você atira pelo teclado.
+- O **especial** gasta a barra inteira, protege por um instante e muda com a arma. A barra enche ao
+  derrotar inimigos e acertar chefes, e continua cheia mesmo se você cair.
 - **Baixo** deita; **baixo + pulo** desce da plataforma. Segurar o pulo vai mais alto.
 - Tudo pode ser trocado em **CONTROLES**. Setas, Enter e Esc sempre funcionam nos menus, mesmo após
   um remapeamento ruim.
-- Em co-op com um só gamepad, ele fica com a Duda.
 - No celular, os botões aparecem no primeiro toque na tela. Use deitado.
 - **F3** mostra FPS, hitboxes e contagem de objetos. Na tela de título, um código antigo ainda vale.
 
@@ -50,7 +54,7 @@ node tests/navegador.mjs
 O jogo tem duas metades, e a dependência só vai em um sentido:
 
 ```
-teclado / gamepad / toque
+teclado / mouse / gamepad / toque
         │
      input  ──►  sim: World.step() a 60 Hz  ──►  painter (Phaser desenha)
                         │
@@ -115,4 +119,4 @@ nota por nota com temporizadores atrasaria quando o navegador estivesse ocupado.
 
 1. `FEEL.gravity` e `FEEL.jump` em `src/sim/const.ts`.
 2. Um inimigo a mais em `src/data/levels/fase1.ts`; rode `npm test` para ver se a fase ainda passa.
-3. Uma arma nova em `src/sim/weapons.ts`: nome, cadência e função `fire`.
+3. Uma arma nova em `src/sim/weapons.ts`: nome, cadência, função `fire` e `special`.
