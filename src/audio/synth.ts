@@ -76,7 +76,8 @@ export function renderSfx(layers: Layer[]): Float32Array {
   const len = Math.max(...layers.map(l => l[3] + (l[5] ?? 0)));
   const out = new Float32Array(Math.ceil(len * RATE) + 1);
   for (const [w, f0, f1, d, v, at = 0] of layers) tone(out, at, d, f0, f1, v, w, 0.5, 2.5);
-  return out;
+  // Camadas somadas podem passar de 1 e estalar no alto-falante.
+  return out.map(v => Math.max(-1, Math.min(1, v)));
 }
 
 /**
