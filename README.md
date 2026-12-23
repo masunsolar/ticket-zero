@@ -17,7 +17,7 @@ npm run dev
 | `npm run dev` | Servidor de desenvolvimento, com menu de debug em **F2** |
 | `npm run build` | Checa os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` para conferir. Abrir o `index.html` direto do disco não funciona: módulos JS exigem HTTP |
-| `npm test` | Regras e robô que atravessa as 9 fases (Node, poucos segundos) |
+| `npm test` | Regras, robô que atravessa as 12 fases e prova de esquiva dos chefes finais (Node, 1 a 2 minutos) |
 
 Testes no navegador (precisam do Playwright, que não vem instalado para manter o projeto leve). Com
 o `npm run dev` ligado:
@@ -43,7 +43,9 @@ node tests/navegador.mjs
 - A mira segue o cursor a partir do primeiro clique e volta às direções quando você atira pelo teclado.
 - O **especial** gasta a barra inteira, protege por um instante e muda com a arma. A barra enche ao
   derrotar inimigos e acertar chefes, e continua cheia mesmo se você cair.
-- **Baixo** deita; **baixo + pulo** desce da plataforma. Segurar o pulo vai mais alto.
+- **Baixo** deita; **baixo + pulo** desce da plataforma ou, no chão firme, **desliza** por vãos baixos.
+  Segurar o pulo vai mais alto.
+- **Parry**: aperte pulo no ar perto de um tiro **rosa** para rebatê-lo. Dá impulso e 1/4 da barra de especial.
 - Tudo pode ser trocado em **CONTROLES**. Setas, Enter e Esc sempre funcionam nos menus, mesmo após
   um remapeamento ruim.
 - No celular, os botões aparecem no primeiro toque na tela. Use deitado.
@@ -60,8 +62,8 @@ drone de tempos em tempos.
 | C | Café (comum) | 8 s andando e atirando um pouco mais rápido. A xícara também absorve um toque, mas não quedas |
 | E | Monstrão 220V (raro) | 10 s com velocidade e cadência bem maiores; encostar derruba inimigos comuns. Depois, 2 s de ressaca |
 | A | Touro Alado (raro) | 10 s voando. No fim, plana até um chão seguro |
-| V | Crachá | Mais uma vida (fases 2 e 4, Gestora e fase final) |
-| R | Já tentou reiniciar? | Limpa a tela (fase final) |
+| V | Crachá | Mais uma vida (fases 2, 4 e 5 e Gestora) |
+| R | Já tentou reiniciar? | Limpa a tela (fase 5) |
 
 Só um energético vale por vez: pegar outro substitui. O tempo aparece abaixo da barra de especial e
 pisca nos últimos 2 segundos. Morrer ou trocar de fase encerra o efeito; pausar congela.
@@ -69,7 +71,7 @@ pisca nos últimos 2 segundos. Morrer ou trocar de fase encerra o efeito; pausar
 ## Os Clientes (atualização Dia do Suporte)
 
 Homenagem ao Dia do Suporte da Uniware e a quem atende laboratório o dia inteiro. São quatro fases
-curtas entre a sala do Dr. Prazo e o Núcleo. Personagens, exames e telas são inventados.
+curtas entre a sala do Dr. Prazo e o Núcleo de Impressão. Personagens, exames e telas são inventados.
 
 | Cliente | Quer que você | Marca registrada |
 |---|---|---|
@@ -88,6 +90,37 @@ Todos também usam:
 
 **CHEFES: OS CLIENTES**, no menu, joga só essas lutas e não mexe no progresso da campanha. Em
 desenvolvimento, **F2** vai direto a qualquer chefe e entrega qualquer item.
+
+## Chamado Supremo (final do jogo)
+
+**Fases mais difíceis.** As 9 primeiras fases ficaram mais longas. Cada uma tem pelo menos 3 armadilhas
+diferentes, um mini-chefe e um segredo (procure uma parede com uma rachadura discreta). Tudo pisca e faz
+som antes de ferir, e há checkpoint antes dos trechos pesados.
+
+**Três lutas depois da Impressora-Mãe:**
+
+| Chefe | Como luta | Dica |
+|---|---|---|
+| Rinelson ZTK | Teleporte, telefone tocando alto e baixo, grade de laser, erros em sequência, controles trocados | A silhueta mostra onde ele vai aparecer |
+| Araújo Júlia | Chuva de laudos, carimbos gigantes, fila que empurra, computadores que se multiplicam | Verde é seguro. A partir do 2º estágio, ela manda refazer a primeira entrega |
+| O Chamado Supremo | Forma 1: Colosso. Forma 2: Tempestade, voando. Forma 3: Ticket Infinito, na esteira | No Colosso, só o monitor aceso leva dano |
+
+Perder nessas lutas não gasta continue: a luta recomeça em menos de 2 segundos, com a arma que você
+tinha ao entrar, e uma barra mostra até onde você chegou. A fusão volta na forma em que você caiu,
+menos em Sexta às 17h59, que recomeça da primeira.
+
+**Para editar:**
+
+| O quê | Onde |
+|---|---|
+| Nomes, falas e cenas dos três chefes | `src/data/supremos.ts` |
+| Distância entre checkpoints e frequência de inimigos | `src/data/ritmo.ts` |
+| Ordem dos ataques de cada forma | `COMBOS`, em `src/sim/bosses/supremo.ts` |
+
+Os três são caricaturas inventadas. Se um nome lembrar alguém de verdade, troque antes de compartilhar.
+
+**F2** (em desenvolvimento) vai direto a qualquer chefe; na Impressora-Mãe e no Chamado Supremo, ← →
+escolhe a forma.
 
 ## Arquitetura
 
@@ -170,6 +203,17 @@ Celulares são a exceção: ali vale preencher a tela.
 
 **Músicas prontas na memória.** Cada música é sintetizada uma vez e vira um buffer em loop. Tocar
 nota por nota com temporizadores atrasaria quando o navegador estivesse ocupado.
+
+**Prova de que dá para desviar.** "Difícil, mas justo" não se garante no olho. `tests/esquiva.ts` copia o
+mundo e testa, a cada 8 passos, todas as combinações de comando, guardando as rotas que sobrevivem (busca
+em feixe). Se nenhuma atravessa a luta sem levar um golpe, o teste falha e diz em qual ataque parou. Isso
+prova que a saída existe, não que ela é fácil de enxergar: para isso é preciso gente jogando.
+
+**Armadilha é função do tempo.** Cada peça guarda só o passo em que foi acionada e calcula o resto a partir
+daí. Não há `setTimeout`, então morrer, pausar ou reiniciar não deixa nada agendado.
+
+**Câmera lenta fora da simulação.** No golpe final, quem desacelera é o relógio da cena, que entrega menos
+tempo ao acumulador. A física continua em passos de 1/60 s, e a interpolação mantém o movimento liso.
 
 ## Experimente mudar
 

@@ -86,7 +86,7 @@ export const CUTSCENES: Shot[][] = [
   [
     closed('exigente', 'AJUSTE ENTREGUE', SUPREMOS.exigente.derrota, 'reparticao'),
     { bg: 'infinito', title: 'CHAMADO REABERTO', sfx: 'alerta', actors: [{ f: 'gaucho_ergue', x: 120, y: 176, n: 2, walk: 0.3 }, { f: 'exigente_aponta', x: 370, y: 176, n: 2, flip: true, walk: -0.3 }], lines: SUPREMOS.supremo.entrada },
-    { bg: 'infinito', title: SUPREMOS.supremo.ticket, sfx: 'rugido', shake: true, actors: [{ f: 'sup_corpo', x: 340, y: 176 }, { f: 'sup_cabeca', x: 340, y: 62, flip: true }, { f: 'sup_mon1', x: 310, y: 130 }, { f: 'sup_mon0', x: 360, y: 150 }, { f: 'teo_f_stand', x: 110, y: 176, n: 2 }], lines: SUPREMOS.supremo.fusao },
+    { bg: 'infinito', title: SUPREMOS.supremo.ticket, sfx: 'rugido', shake: true, actors: [{ f: 'sup_corpo', x: 340, y: 224 }, { f: 'sup_cabeca', x: 340, y: 104, flip: true }, { f: 'sup_mon1', x: 306, y: 168 }, { f: 'sup_mon0', x: 372, y: 160 }, { f: 'teo_f_stand', x: 110, y: 176, n: 2 }], lines: SUPREMOS.supremo.fusao },
   ],
   [ // final
     { bg: 'infinito', title: SUPREMOS.supremo.fechado, sfx: 'chefe', shake: true, end: true, actors: [{ f: 'sup_nucleo0', x: 320, y: 170, n: 2 }, { f: 'sup_cabeca', x: 330, y: 80, flip: true }, { f: 'teo_calmo', x: 130, y: 176, n: 2 }], lines: SUPREMOS.supremo.derrota },

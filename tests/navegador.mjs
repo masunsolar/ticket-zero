@@ -59,8 +59,8 @@ async function chefes() {
   await keys(page, 'ArrowDown', 'Enter'); await shot('b_menu');
   await keys(page, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter', 'Enter'); await page.waitForTimeout(400);
   await shot('b_cena'); await keys(page, 'Escape'); await page.waitForTimeout(500);
-  const r = await world(page, (w, s) => ({ n: s.data_.level, cp: w.checkpoint, b: w.run.bosses }));
-  check('Chefes: abre na antessala do cliente escolhido', r.n === 7 && r.cp === 0 && r.b, JSON.stringify(r));
+  const r = await world(page, (w, s) => ({ n: s.data_.level, cp: w.checkpoint, ultimo: w.level.checkpoints.length - 1, b: w.run.bosses }));
+  check('Chefes: abre na antessala do cliente escolhido', r.n === 7 && r.cp === r.ultimo && r.b, JSON.stringify(r));
   await world(page, w => { w.god = true; for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]); });
   await page.waitForTimeout(3500);
   await world(page, w => { w.boss.hp = 0; });
@@ -111,10 +111,44 @@ async function velocidade() {
   await browser.close();
 }
 
+/** Lutas finais: cair em qualquer forma, ver até onde chegou e voltar em menos de 2 segundos, sem nada preso. */
+async function final() {
+  const { browser, page, errors } = await open();
+  for (const [diff, form, volta] of [[1, 1, 1], [1, 2, 2], [1, 3, 3], [2, 3, 1]]) {
+    await jump(page, 11, { checkpoint: 0, retry: true, form }, diff);
+    await page.waitForTimeout(1500);
+    await world(page, w => { const p = w.players[0]; w.god = false; w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.bugs.start(w, 'invertido'); p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
+    await page.waitForFunction(() => window.__game.scene.getScene('jogo').over, null, { timeout: 8000 });
+    await page.waitForTimeout(700);
+    if (diff === 1) await page.screenshot({ path: `shots/f_queda${form}.png` });
+    const t0 = Date.now();
+    await page.keyboard.press('Enter', { delay: 40 });
+    await page.waitForFunction(() => { const s = window.__game.scene.getScene('jogo'); return !s.over && s.world.state === 'boss' && s.world.bossIntro === 0; }, null, { timeout: 8000 });
+    const ms = Date.now() - t0;
+    const r = await world(page, w => ({ form: w.boss.form, tiros: w.foeShots.count(), bug: w.bugs.kind, lento: w.slowT, ceu: w.sky, asas: w.players[0].buff === 'asas', cont: w.run.continues }));
+    check(`queda na forma ${form} (dificuldade ${diff}): volta na forma ${volta} em menos de 2 s`, ms < 2000 && r.form === volta && !r.tiros && !r.bug && !r.lento && r.ceu === (volta === 2) && r.asas === r.ceu && r.cont === (diff === 2 ? 1 : 3), `${ms} ms ${JSON.stringify(r)}`);
+  }
+  // Golpe final em câmera lenta; depois a velocidade do som e do mundo volta ao normal.
+  await jump(page, 11, { checkpoint: 0, retry: true, form: 3, god: true }); await page.waitForTimeout(1200);
+  await world(page, w => { w.bossIntro = 0; w.boss.hp = 0; });
+  await page.waitForTimeout(900);
+  const lento = await world(page, w => w.slowT); await page.screenshot({ path: 'shots/f_golpe.png' });
+  await page.waitForFunction(() => window.__game.scene.getScenes(true)[0].scene.key === 'cena', null, { timeout: 15000 });
+  await page.waitForTimeout(600); await page.screenshot({ path: 'shots/f_cena.png' });
+  check('golpe final em câmera lenta leva à cena final', lento > 0, `slowT=${lento}`);
+  check('lutas finais sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
 async function custo() {
+  // Forma 2 da fusão, todos os ataques emendados, com o pool de tiros no limite: a cena mais cheia do jogo.
+  await cheia('tempestade', 11, 0, w => {
+    w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.45; w.boss.dyingStep = () => {};
+    const step = w.step.bind(w);
+    w.step = i => { w.boss.hp = w.boss.maxHp * 0.45; return step(i); };
+  }, { retry: true, form: 2 });
   await cheia('fase final', 8, 2);
   // Luta com a Gestora no terceiro estágio e o piso desmoronando e voltando o tempo todo.
-  await cheia('clientes', 7, 0, w => {
+  await cheia('clientes', 7, 1, w => {
     w.bossIntro = 0;
     for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]);
     w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.boss.dyingStep = () => {};
@@ -122,9 +156,9 @@ async function custo() {
     w.step = i => { w.boss.hp = Math.max(w.boss.hp, 20); if (!w.bugs.kind) w.bugs.start(w, 'planilha'); return step(i); };
   });
 }
-async function cheia(nome, fase, checkpoint, prep) {
+async function cheia(nome, fase, checkpoint, prep, opts) {
   const { browser, page, errors } = await open();
-  await jump(page, fase, { god: true, checkpoint });
+  await jump(page, fase, { god: true, checkpoint, ...opts });
   await page.waitForTimeout(800);
   if (prep) await world(page, prep);
   const r = await page.evaluate(async () => {
@@ -165,7 +199,7 @@ async function vazamento() {
     return { mb: +(m.JSHeapUsedSize / 1e6).toFixed(1), dom: m.JSEventListeners, ...own };
   };
   const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 12); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
-  await cycle(10); const a = await measure();
+  await cycle(12); const a = await measure();
   await cycle(60); const b = await measure();
   check('60 reinícios não acumulam memória nem ouvintes', b.mb - a.mb < 4 && b.dom <= a.dom && b.ouvintes <= a.ouvintes && b.texturas === a.texturas, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
   check('reinícios sem erro', !errors.length, errors.join('|')); await browser.close();
@@ -262,7 +296,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, mouse, toque, menus, chefes, gamepad, velocidade, custo, vazamento };
+const all = { teclas, mouse, toque, menus, chefes, gamepad, velocidade, final, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

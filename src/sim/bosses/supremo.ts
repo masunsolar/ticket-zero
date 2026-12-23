@@ -47,7 +47,16 @@ export class Supremo extends Boss {
   override get progress(): number { return (this.form - 1 + super.progress) / 3; }
 
   override tick(w: World): void {
-    if (this.hp <= 0 && this.form < 3) { this.next(w); this.go('troca'); return; }
+    if (this.hp <= 0 && this.form < 3) {
+      this.next(w);
+      this.go('troca');
+      w.hitstop = 10;
+      w.shake(9);
+      w.sfx('furia');
+      w.addScore(4000);
+      w.say('supremo', S.stages[this.form - 2]);
+      return;
+    }
     super.tick(w);
   }
   /** Começa direto na forma pedida, sem a transformação: nova tentativa e menu de debug. */
@@ -66,12 +75,7 @@ export class Supremo extends Boss {
     this.n = 0;
     this.strikes = [];
     this.hand = null;
-    w.hitstop = 10;
-    w.shake(9);
-    w.sfx('furia');
     w.foeShots.clear();
-    w.addScore(4000);
-    w.say('supremo', S.stages[this.form - 2]);
   }
   /** Forma 2: o Téo ganha asas antes de o chão sumir. */
   private takeOff(w: World): void {
