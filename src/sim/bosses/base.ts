@@ -23,6 +23,8 @@ export abstract class Boss {
   t = 0;
   stage = 1;
   readonly stages: number = 2;
+  /** Divisões da barra de progresso: estágios ou formas. */
+  get parts(): number { return this.stages; }
   readonly boxes: HitBox[] = [];
   /** Chão da arena. */
   readonly floor: number;
@@ -32,6 +34,8 @@ export abstract class Boss {
     this.floor = by + floorRow * 16;
   }
 
+  /** Quanto da luta já foi vencido, de 0 a 1. */
+  get progress(): number { return 1 - Math.max(0, this.hp) / this.maxHp; }
   go(s: string): void { this.state = s; this.t = 0; }
   /** Intervalo já ajustado pela dificuldade. */
   wait(w: World, n: number): number { return n * w.run.diff.wait; }

@@ -39,7 +39,8 @@ const COLORS: Record<Debris, number[]> = {
   fumaca: [0x9aa0ae, 0x5b6070, 0xd8dce8],
 };
 
-export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean }
+/** retry = nova tentativa na mesma luta: apresentação curta. */
+export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean; retry?: boolean }
 
 export class World {
   tick = 0;
@@ -60,6 +61,8 @@ export class World {
   readonly bugs = new Bugs();
   boss: Boss | null = null;
   bossIntro = 0;
+  /** Arma com que o jogador entrou na luta: volta com ela na nova tentativa. */
+  armed: WeaponId = 'G';
   /** Passos desde a derrota do chefe. */
   clearT = 0;
   cam = { x: 0, y: 0, px: 0, py: 0, min: 0, max: 0 };
@@ -82,7 +85,7 @@ export class World {
   /** Trecho em que a câmera anda sozinha. */
   auto: Level['autos'][number] | null = null;
 
-  constructor(readonly level: Level, readonly run: Run, o: WorldOpts = {}) {
+  constructor(readonly level: Level, readonly run: Run, private readonly o: WorldOpts = {}) {
     this.rng = new Rng(o.seed ?? 7);
     this.god = o.god ?? false;
     this.checkpoint = o.checkpoint ?? -1;
@@ -455,7 +458,7 @@ export class World {
     const b = this.level.boss;
     if (this.vertical ? !((lead.grounded || lead.airborne) && lead.y <= b.y + 15 * TILE) : lead.x < b.x + 90) return;
     this.state = 'boss';
-    this.bossIntro = 150;
+    this.bossIntro = this.o.retry ? 40 : 150;
     this.enemies.clear();
     this.foeShots.clear();
     for (const p of this.players) p.clingers = 0;
@@ -467,6 +470,7 @@ export class World {
       this.cam.max = b.x;
     }
     this.checkpoint = this.level.checkpoints.length - 1;
+    this.armed = this.players[0].s.weapon;
     this.boss = makeBoss(b.id, this, b.x, b.y);
     this.sfx('alerta');
   }

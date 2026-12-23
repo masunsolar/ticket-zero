@@ -8,6 +8,8 @@ export const THEMES: Record<ThemeId, Theme> = {
   servidores: { top: 0x2f6a80, topHi: 0x50b0c0, body: 0x1c2a40, bodyLo: 0x141d2e, plat: 0x4a6a8a, platLo: 0x26384e, sky: [0x0c1424, 0x16304a], wall: 0x16263c, line: 0x0f1a2c, accent: 0x50c0e0 },
   diretoria: { top: 0x8a2a3a, topHi: 0xc04a50, body: 0x4a2a2a, bodyLo: 0x341c20, plat: 0x6a3a24, platLo: 0x42221a, sky: [0x2a1c30, 0x6a3a40], wall: 0x5a3434, line: 0x44262a, accent: 0xe0b060 },
   nucleo: { top: 0x7a3a8a, topHi: 0xe050a0, body: 0x2a1c40, bodyLo: 0x1c1230, plat: 0xb8b0c8, platLo: 0x6a6084, sky: [0x140c24, 0x3a1a4a], wall: 0x2a1840, line: 0x1c1030, accent: 0x18c0e0 },
+  pampa: { top: 0x8a5a30, topHi: 0xd09050, body: 0x4a3428, bodyLo: 0x36261e, plat: 0xa07040, platLo: 0x603c22, sky: [0x3a2850, 0xe08048], wall: 0x5a3a34, line: 0x442a28, accent: 0xf0c050 },
+  reparticao: { top: 0x6a7a50, topHi: 0xa8b880, body: 0x4a4a3c, bodyLo: 0x36362c, plat: 0xb0a888, platLo: 0x6a6450, sky: [0x34382e, 0x787a5c], wall: 0x7a7860, line: 0x5e5c48, accent: 0xe04848 },
   laboratorio: { top: 0x3a9a90, topHi: 0x90e0d0, body: 0x3a5058, bodyLo: 0x2c3e46, plat: 0xb8c8cc, platLo: 0x6a8088, sky: [0x24404a, 0x5a8a8c], wall: 0x587c80, line: 0x48686e, accent: 0xf0d020 },
 };
 
@@ -17,7 +19,7 @@ export function tileset(id: ThemeId): Pix {
   const t = THEMES[id], p = new Pix(16 * 11, 16);
   const body = (x: number, alt: boolean): void => {
     p.rect(x, 0, 16, 16, t.body).rect(x, 15, 16, 1, t.bodyLo).rect(x + 15, 0, 1, 16, t.bodyLo);
-    if (id === 'escritorio' || id === 'diretoria' || id === 'laboratorio') { if (alt) p.rect(x + 3, 4, 10, 1, t.bodyLo).rect(x + 5, 9, 6, 1, t.bodyLo); }
+    if (id !== 'servidores' && id !== 'almoxarifado' && id !== 'nucleo') { if (alt) p.rect(x + 3, 4, 10, 1, t.bodyLo).rect(x + 5, 9, 6, 1, t.bodyLo); }
     else if (id === 'servidores') { p.rect(x + 2, 3, 12, 1, t.bodyLo).rect(x + 2, 8, 12, 1, t.bodyLo); if (alt) p.set(x + 4, 5, t.accent).set(x + 7, 5, 'n').set(x + 11, 10, 'o'); }
     else if (id === 'almoxarifado') p.line(x, 0, x + (alt ? 15 : 7), alt ? 15 : 7, t.bodyLo);
     else { p.ellipse(x + 8, 8, 4, 4, t.bodyLo); if (alt) p.ellipse(x + 8, 8, 2, 2, t.accent); }
@@ -74,6 +76,22 @@ export function farLayer(id: ThemeId): Pix {
       p.rect(x + 4, 0, 36, 270, dark).rect(x + 4, 0, 1, 270, mid);
       for (let y = 4; y < 270; y += 9) { p.rect(x + 8, y, 28, 6, mix(dark, 0x000000, 0.4)); if (rnd(x + y) > 0.4) p.set(x + 28, y + 2, 0x50c070); if (rnd(x * 3 + y) > 0.7) p.set(x + 32, y + 3, t.accent); }
     }
+  } else if (id === 'pampa') {
+    // pôr do sol na campanha: sol, coxilhas, araucárias e um cata-vento
+    p.ellipse(330, 150, 34, 34, 0xf8c860).ellipse(330, 150, 28, 28, 0xfff0a0);
+    for (let x = 0; x < 480; x++) {
+      const a = 168 + Math.sin((x / 480) * Math.PI * 4) * 9, b = 192 + Math.sin((x / 480) * Math.PI * 6 + 1) * 8;
+      p.rect(x, a, 1, 270 - a, 0x6a4a50).rect(x, b, 1, 270 - b, 0x3a3440);
+    }
+    for (const x of [40, 74, 210, 440]) { p.rect(x, 128, 3, 60, 0x2c2430); for (const [y, w] of [[128, 17], [134, 13], [141, 8]]) p.ellipse(x + 1, y, w, 2, 0x2c2430); }
+    p.line(130, 190, 138, 128, 0x2c2430, 2).line(146, 190, 138, 128, 0x2c2430, 2);
+    for (let i = 0; i < 8; i++) p.line(138, 126, 138 + Math.cos(i * 0.785) * 15, 126 + Math.sin(i * 0.785) * 15, 0x2c2430, 2);
+  } else if (id === 'reparticao') {
+    // arquivos até o teto, cada gaveta com um processo que não cabe mais
+    for (let x = 0; x < 480; x += 60) {
+      p.rect(x + 3, 24, 54, 246, dark);
+      for (let y = 30; y < 260; y += 30) { p.rect(x + 7, y, 46, 25, mix(mid, dark, 0.35)).rect(x + 7, y, 46, 1, mid).rect(x + 23, y + 9, 14, 3, dark); if (rnd(x + y * 3) > 0.6) p.rect(x + 11, y - 4, 34, 5, 0xc8c4a8).rect(x + 15, y - 6, 26, 3, 0xa8a488); }
+    }
   } else if (id === 'laboratorio') {
     // prateleiras de frascos atrás de um vidro
     for (let x = 0; x < 480; x += 96) p.rect(x, 0, 5, 270, dark);
@@ -106,6 +124,15 @@ export function nearLayer(id: ThemeId): Pix {
   } else if (id === 'servidores') {
     for (let x = 0; x < 480; x += 120) for (let i = 0; i < 3; i++) { const c = [0x24509a, 0x982838, 0x2a7a50][i]; for (let y = 0; y < 270; y++) p.rect(x + 12 + i * 6 + Math.round(Math.sin(((y + i * 40) / 270) * Math.PI * 4) * 6), y, 2, 1, mix(c, t.sky[0], 0.45)); }
     for (let y = 40; y < 270; y += 90) { w(0, y, 480, 5, t.wall); w(0, y, 480, 1, mix(t.wall, 0x50c0e0, 0.3)); }
+  } else if (id === 'pampa') {
+    // central de atendimento em galpão: tábuas, janela aberta e telefones na parede
+    w(0, 178, 480, 92, t.wall); w(0, 178, 480, 3, t.accent); w(0, 0, 480, 22, t.wall); w(0, 22, 480, 2, t.line);
+    for (let x = 0; x < 480; x += 24) w(x, 181, 1, 89, t.line);
+    for (let x = 0; x < 480; x += 160) { w(x, 22, 12, 156, t.wall); w(x, 22, 2, 156, mix(t.wall, 0xffffff, 0.15)); w(x + 62, 190, 26, 22, 0x2a2438); w(x + 65, 193, 20, 6, 0x982838); w(x + 69, 202, 12, 7, 0x9aa0ae); for (let i = 0; i < 26; i++) w(x + 88 + i, 200 + Math.round(Math.sin(i * 0.5) * 3 + i * 0.4), 1, 2, 0x2a2438); }
+  } else if (id === 'reparticao') {
+    w(0, 170, 480, 100, t.wall); w(0, 170, 480, 4, mix(t.wall, 0xffffff, 0.25)); w(0, 206, 480, 2, t.line);
+    for (let x = 0; x < 480; x += 96) { w(x + 10, 178, 70, 24, 0x2a2a24); w(x + 12, 180, 66, 20, 0x3e3e34); w(x + 22, 187, 30, 2, 0xc8c4a8); w(x + 22, 192, 18, 2, 0xc8c4a8); w(x + 62, 184, 10, 10, 0x982838); }
+    for (let x = 60; x < 480; x += 160) { w(x, 0, 2, 18, t.line); w(x - 30, 18, 62, 5, 0xd8dcc8); w(x - 28, 23, 58, 1, 0xfff8d0); }
   } else if (id === 'laboratorio') {
     w(0, 168, 480, 102, t.wall); w(0, 168, 480, 3, 0xc8e0e0); w(0, 200, 480, 4, 0x3a9a90);
     for (let x = 0; x < 480; x += 32) { w(x, 171, 1, 99, t.line); w(x, 186 + ((x / 32) % 2) * 34, 32, 1, t.line); }

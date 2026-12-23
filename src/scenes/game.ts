@@ -34,6 +34,7 @@ export class GameScene extends Phaser.Scene {
   private far!: Phaser.GameObjects.TileSprite;
   private near!: Phaser.GameObjects.TileSprite;
   private acc = 0;
+  private startScore = 0;
   private intro = 0;
   private pauseMenu: Menu | null = null;
   private over: { menu: Menu; t: number } | null = null;
@@ -65,7 +66,8 @@ export class GameScene extends Phaser.Scene {
     this.debug = import.meta.env.DEV ? new DebugMenu(this) : null;
     if (!d.run.bosses && d.level > save.reached) { save.reached = d.level; persist(); }
     audio.warm(data.song, data.bossSong);
-    audio.play(data.song);
+    audio.play(d.opts?.retry ? data.bossSong : data.song);
+    this.startScore = d.run.score;
     this.cameras.main.fadeIn(250);
     input.flush();
     input.usingMouse = false; // o clique que passou a cena não deve prender a mira no cursor
@@ -186,8 +188,9 @@ export class GameScene extends Phaser.Scene {
     const r = this.data_.run;
     this.record();
     audio.play('fim');
+    const again = LEVELS[this.data_.level].final && this.world.boss;
     const quit = { label: (): string => 'IR PARA CASA', ok: (): void => { this.scene.start('titulo'); } };
-    this.over = { t: 0, menu: new Menu(r.continues > 0 ? [{ label: () => `REABRIR CHAMADO (${r.continues})`, ok: () => this.useContinue() }, quit] : [quit]) };
+    this.over = { t: 0, menu: new Menu(again ? [{ label: () => 'TENTAR DE NOVO', ok: () => this.retry() }, quit] : r.continues > 0 ? [{ label: () => `REABRIR CHAMADO (${r.continues})`, ok: () => this.useContinue() }, quit] : [quit]) };
     input.flush();
   }
   private useContinue(): void {
@@ -197,6 +200,13 @@ export class GameScene extends Phaser.Scene {
     r.score = 0;
     for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; p.charge = 100; }
     this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god } } satisfies GameData);
+  }
+  /** Lutas finais: volta em menos de 2 segundos, sem cena, sem gastar continue. */
+  private retry(): void {
+    const r = this.data_.run;
+    r.score = this.startScore;
+    for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = this.world.armed; p.charge = 100; }
+    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god, retry: true } } satisfies GameData);
   }
   private stepOver(delta: number): void {
     const o = this.over!;
@@ -297,7 +307,8 @@ export class GameScene extends Phaser.Scene {
     if (w.state === 'clear' && w.clearT > 90) { p.rect(0, 104, 480, 40, 0x181420, 0.8); p.title('CHAMADO ENCERRADO', 240, 112, 2, 0x70e070); }
     if (this.pauseMenu) this.drawPanelMenu(p, 'EM ESPERA', this.pauseMenu, 'SUA LIGAÇÃO É MUITO IMPORTANTE PARA NÓS');
     if (this.over) {
-      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, r.continues ? 'VOLTA DO ÚLTIMO CHAMADO SALVO' : 'ACABARAM OS CONTINUES');
+      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, LEVELS[this.data_.level].final && w.boss ? 'NÃO GASTA CONTINUE' : r.continues ? 'VOLTA DO ÚLTIMO CHAMADO SALVO' : 'ACABARAM OS CONTINUES');
+      this.drawProgress(p, 174);
       p.text(String(Math.max(0, 15 - Math.floor(this.over.t / 1000))), 240, 205, 0xfff27a);
     }
     if (this.showDebug) {
@@ -352,9 +363,22 @@ export class GameScene extends Phaser.Scene {
     if (!(b instanceof Cliente) || !b.task) return;
     const k = b.task;
     p.rect(110, 226, 260, 17, 0x181420, 0.88);
-    p.text(`FAZ PRA MIM? ${TASKS[k.id]}`, 240, 233, 0xfff27a);
+    p.text(`${b.ask} ${TASKS[k.id]}`, 240, 233, 0xfff27a);
     p.rect(110, 241, 260 * (1 - k.t / k.max), 2, k.t > k.max * 0.7 ? 0xff5050 : 0x50c070);
     p.rect(110, 224, 260 * (k.done / k.goal), 2, 0xffffff);
+  }
+  /** Até onde a luta foi: aparece a cada queda e no fim da tentativa. */
+  private drawProgress(p: ScreenPainter, y: number): void {
+    const b = this.world.boss;
+    if (!b) return;
+    const k = Math.min(1, b.progress), x = 150, w = 180;
+    p.rect(x - 1, y + 9, w + 2, 8, 0x181420);
+    p.rect(x, y + 10, w, 6, 0x4a4460);
+    p.rect(x, y + 10, w * k, 6, 0xf08a30);
+    for (let i = 1; i < b.parts; i++) p.rect(x + (w * i) / b.parts, y + 9, 1, 8, 0x181420);
+    p.sprite('ui_vida', x + w * k, y + 13);
+    p.sprite('ui_seta', x + w + 10, y + 13);
+    p.text(`VOCÊ CHEGOU A ${Math.floor(k * 100)}%`, 240, y, 0xfff27a);
   }
   private drawBossBar(p: ScreenPainter): void {
     const w = this.world, b = w.boss;
@@ -368,6 +392,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (w.state !== 'boss') return;
+    if (w.players[0].dead) { p.rect(140, 96, 200, 32, 0x181420, 0.85); this.drawProgress(p, 104); }
     this.drawTask(p, b);
     p.rect(120, 244, 240, 13, 0x181420, 0.7);
     p.text(b.name, 240, 250);

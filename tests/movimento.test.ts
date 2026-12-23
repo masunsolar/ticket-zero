@@ -83,7 +83,7 @@ describe('parry', () => {
 
 describe('ritmo', () => {
   it('nenhum trecho lateral passa do limite de distância entre checkpoints por muito', () => {
-    LEVELS.filter(l => l.dir === 'right').forEach(l => {
+    LEVELS.filter(l => l.dir === 'right' && !l.final).forEach(l => {
       const lv = compile(l), xs = [lv.start.x, ...lv.checkpoints.map(c => c.x), lv.boss.x].map(x => x / TILE);
       // Uma fila travada inteira pode ficar entre o limite e o próximo chão calmo.
       for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1], `${l.name} ${xs[i - 1]}`).toBeLessThan(RITMO.checkpoint + 60);

@@ -6,14 +6,14 @@ export interface Save {
   hiscore: number;
   /** Maior fase já alcançada (índice em LEVELS), liberada em "Continuar da fase". */
   reached: number;
-  /** 2 = já conta as quatro fases dos clientes entre a 4 e a última. */
+  /** 2 = já conta as quatro fases dos clientes; 3 = já conta as lutas finais depois da Impressora-Mãe. */
   version: number;
   finished: boolean;
   keys: [Record<Action, string>, Record<Action, string>] | null;
   pad: Record<Action, number> | null;
 }
 const KEY = 'ticket-zero';
-const DEFAULTS: Save = { music: 6, sfx: 8, shake: true, hiscore: 0, reached: 0, version: 2, finished: false, keys: null, pad: null };
+const DEFAULTS: Save = { music: 6, sfx: 8, shake: true, hiscore: 0, reached: 0, version: 3, finished: false, keys: null, pad: null };
 
 /** Mescla o que veio do disco com os padrões, descartando campos de tipo errado. */
 export function parseSave(raw: string | null): Save {
@@ -26,9 +26,12 @@ export function parseSave(raw: string | null): Save {
       const v = r[k];
       if (typeof v === 'number' && Number.isFinite(v)) s[k] = Math.max(0, Math.min(max, Math.floor(v)));
     };
-    num('music', 10); num('sfx', 10); num('hiscore', 1e9); num('reached', 8);
+    num('music', 10); num('sfx', 10); num('hiscore', 1e9); num('reached', 10);
     // Antes dos clientes, o índice 4 era a última fase. Quem já tinha chegado lá continua com ela.
-    if (r.version !== 2 && s.reached === 4) s.reached = 8;
+    const v = typeof r.version === 'number' ? r.version : 1;
+    if (v < 2 && s.reached === 4) s.reached = 8;
+    // Quem já terminou o jogo antes das lutas finais começa direto nelas.
+    if (v < 3 && r.finished === true) s.reached = 9;
     if (typeof r.shake === 'boolean') s.shake = r.shake;
     if (typeof r.finished === 'boolean') s.finished = r.finished;
     if (Array.isArray(r.keys) && r.keys.length === 2) s.keys = r.keys as Save['keys'];

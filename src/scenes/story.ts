@@ -1,5 +1,6 @@
 import { audio } from '../audio/audio';
 import { CUTSCENES, type Shot } from '../data/cutscenes';
+import { SUPREMOS } from '../data/supremos';
 import { bossDoor, CLIENTS } from '../data/levels';
 import { input } from '../input/input';
 import { persist, save } from '../save';
@@ -7,7 +8,7 @@ import type { Run, Who } from '../sim/types';
 import { wrap } from '../ui/painter';
 import { UiScene } from './base';
 
-export const NAMES: Record<Who, string> = { teo: 'TÉO', duda: 'DUDA (N2)', kaua: 'KAUÃ (ESTAGIÁRIO)', mae: 'IMPRESSORA-MÃE', valdemar: 'SEU VALDEMAR', prazo: 'DR. PRAZO', cliente: 'CLIENTE', urgencia: 'DONA URGÊNCIA', minutinho: 'SEU SÓ-UM-MINUTINHO', clicador: 'DR. CLIQUEI-EM-TUDO', gestora: 'A GESTORA' };
+export const NAMES: Record<Who, string> = { teo: 'TÉO', duda: 'DUDA (N2)', kaua: 'KAUÃ (ESTAGIÁRIO)', mae: 'IMPRESSORA-MÃE', valdemar: 'SEU VALDEMAR', prazo: 'DR. PRAZO', cliente: 'CLIENTE', urgencia: 'DONA URGÊNCIA', minutinho: 'SEU SÓ-UM-MINUTINHO', clicador: 'DR. CLIQUEI-EM-TUDO', gestora: 'A GESTORA', gaucho: SUPREMOS.gaucho.name, exigente: SUPREMOS.exigente.name };
 /** Letras reveladas por passo na máquina de escrever. */
 const TYPE = 0.6;
 
@@ -113,7 +114,7 @@ export class CreditsScene extends UiScene {
       [`SEGREDOS ENCONTRADOS: ${r.secrets.length}`, W],
       [`PONTOS: ${r.score}${record ? '  NOVO RECORDE!' : ''}`, 0xfff27a], ['', W],
       ['ELENCO', Y], ['TÉO: O SUPORTE', W], ['DUDA: A VOZ DA RAZÃO', W], ['KAUÃ: O MOTIVO', W], ['IMPRESSORA-MÃE: ELA MESMA', W],
-      ['SEU VALDEMAR: NÃO MEXEU EM NADA', W], ['DR. PRAZO: JÁ FOI EMBORA', W], ['DONA URGÊNCIA: ELA MESMA, URGENTE', W], ['SEU SÓ-UM-MINUTINHO: AINDA NA LINHA', W], ['DR. CLIQUEI-EM-TUDO: NÃO FEZ NADA', W], ['A GESTORA: CHEGOU ONTEM', W], ['', W],
+      ['SEU VALDEMAR: NÃO MEXEU EM NADA', W], ['DR. PRAZO: JÁ FOI EMBORA', W], ['DONA URGÊNCIA: ELA MESMA, URGENTE', W], ['SEU SÓ-UM-MINUTINHO: AINDA NA LINHA', W], ['DR. CLIQUEI-EM-TUDO: NÃO FEZ NADA', W], ['A GESTORA: CHEGOU ONTEM', W], ...Object.values(SUPREMOS).map((s): [string, number] => [`${s.name}: ${s.credito}`, W]), ['', W],
       ['ARTE, SOM E CÓDIGO', Y], ['CADA PIXEL E CADA NOTA', W], ['FORAM GERADOS POR CÓDIGO', W], ['', W],
       ['NENHUMA IMPRESSORA FOI FERIDA.', W], ['ALGUMAS MERECIAM.', W], ['', W], ['', W],
       ['FELIZ DIA DO SUPORTE, UNIWARE!', 0x70e070], ['PARA QUEM ATENDE LABORATÓRIO', W], ['O DIA INTEIRO E AINDA DIZ "BOM DIA".', W], ['', W],

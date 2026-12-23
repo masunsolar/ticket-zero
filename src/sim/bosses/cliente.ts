@@ -12,7 +12,7 @@ export type TaskId = 'amostras' | 'laudos' | 'leitor';
 export const TASKS: Record<TaskId, string> = {
   amostras: 'PEGUE AS AMOSTRAS NA ORDEM', laudos: 'ATIRE NOS LAUDOS PARA LIBERAR', leitor: 'FIQUE NA LUZ DO LEITOR',
 };
-interface Task { id: TaskId; t: number; max: number; done: number; goal: number; spots: { x: number; y: number; ok: boolean }[] }
+export interface Task { id: TaskId; t: number; max: number; done: number; goal: number; spots: { x: number; y: number; ok: boolean }[] }
 const ERRORS = ['ERRO 0X8007', 'ÊXITO: NÃO', 'SEM ERROS', 'NULL: NULO', 'VOLTE 2X', 'ERRO 418'];
 
 /**
@@ -27,6 +27,8 @@ export abstract class Cliente extends Boss {
   protected abstract readonly tasks: readonly TaskId[];
   /** Fala do balão durante o aviso de cada ataque. */
   protected abstract readonly cries: Record<string, string>;
+  /** Título do minidesafio. */
+  readonly ask: string = 'FAZ PRA MIM?';
   /** Lado da arena em que está: 1 = direita. */
   side = 1;
   task: Task | null = null;
@@ -60,7 +62,7 @@ export abstract class Cliente extends Boss {
     if (this.state === 'espera') {
       if (this.t === 1 && !w.radio && this.n % 3 === 0) { w.say(this.who, this.lines[this.said % this.lines.length]); this.said++; }
       // Com um bug no ar o cliente dá mais folga: um problema impossível por vez.
-      if (this.t > this.wait(w, (this.stage > 1 ? 42 : 60) * (w.bugs.kind ? 1.6 : 1))) this.next(w);
+      if (this.t > this.wait(w, [60, 42, 34][this.stage - 1] * (w.bugs.kind ? 1.6 : 1))) this.next(w);
     } else this.common(w);
     this.sync();
   }
@@ -164,7 +166,9 @@ export abstract class Cliente extends Boss {
 
   // ---------------------------------------------------------------- "faz pra mim?"
 
-  private newTask(w: World, id: TaskId): Task {
+  /** true = o cliente não aceitou a entrega e pediu outra. */
+  protected redo(_w: World, _k: Task): boolean { return false; }
+  protected newTask(w: World, id: TaskId): Task {
     const cols = [110, 175, 240, 305, 370], pick = (): number => this.bx + cols.splice(Math.floor(w.rng.next() * cols.length), 1)[0];
     const n = id === 'amostras' ? 3 : id === 'laudos' ? 4 : 1;
     return {
@@ -191,6 +195,7 @@ export abstract class Cliente extends Boss {
     }
     k.t++;
     if (k.done >= k.goal) {
+      if (this.redo(w, k)) return;
       this.task = null;
       w.addScore(1000); w.charge(50); w.sfx('liberado');
       w.float('TAREFA FEITA! +ESPECIAL', p.x, p.y - 44);

@@ -149,6 +149,8 @@ describe('clientes', () => {
   it('save antigo: quem estava na última fase continua nela', () => {
     expect(parseSave('{"reached":4}').reached).toBe(8);
     expect(parseSave('{"reached":3}').reached).toBe(3);
+    expect(parseSave('{"reached":8,"version":2,"finished":true}').reached).toBe(9);
+    expect(parseSave('{"reached":8,"version":2}').reached).toBe(8);
     expect(parseSave('{"reached":4,"version":2}').reached).toBe(4);
   });
 });

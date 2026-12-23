@@ -32,6 +32,8 @@ export class Mae extends Boss {
     this.boxes.push(box(96, 118));
   }
 
+  override get parts(): number { return 3; }
+  override get progress(): number { return (this.form - 1 + super.progress) / 3; }
   override tick(w: World): void {
     if (this.hp <= 0 && this.form < 3) { this.morph(w); return; }
     super.tick(w);

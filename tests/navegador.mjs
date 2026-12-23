@@ -164,7 +164,7 @@ async function vazamento() {
     const own = await page.evaluate(() => { const g = window.__game, n = e => e.eventNames().reduce((s, k) => s + e.listenerCount(k), 0); return { ouvintes: n(g.events) + n(g.scale) + g.scene.scenes.reduce((s, c) => s + n(c.events), 0), texturas: Object.keys(g.textures.list).length }; });
     return { mb: +(m.JSHeapUsedSize / 1e6).toFixed(1), dom: m.JSEventListeners, ...own };
   };
-  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 9); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
+  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 11); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
   await cycle(10); const a = await measure();
   await cycle(60); const b = await measure();
   check('60 reinícios não acumulam memória nem ouvintes', b.mb - a.mb < 4 && b.dom <= a.dom && b.ouvintes <= a.ouvintes && b.texturas === a.texturas, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`);

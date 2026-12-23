@@ -51,7 +51,7 @@ export interface LevelData {
   timeLimit?: number;
   sections: Section[];
 }
-export type ThemeId = 'escritorio' | 'almoxarifado' | 'servidores' | 'diretoria' | 'nucleo' | 'laboratorio';
+export type ThemeId = 'escritorio' | 'almoxarifado' | 'servidores' | 'diretoria' | 'nucleo' | 'laboratorio' | 'pampa' | 'reparticao';
 
 export const ROWS = 17;
 

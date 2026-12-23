@@ -108,3 +108,25 @@ export const email: EnemyDef = {
     p.sprite('email', e.x, e.y - 6, e.vx < 0, e.flash > 0 || warn, 1, 0, e.param === 'cc' ? 0.75 : 1);
   },
 };
+
+/** Computador com o mesmo problema: se ninguém cuidar, o problema aparece em outro. */
+export const computador: EnemyDef = {
+  w: 24, h: 24, hp: 4, score: 200, debris: 'papel', touch: true,
+  init(e) { e.born = 45; },
+  update(e, w) {
+    e.vx = 0;
+    if (e.age % 140 === 100) { w.aimShot(e.id % 3 ? 'popup' : 'rosa', e.x, e.y - 18, 1.8); w.sfx('erro'); }
+    if (e.age % 260 !== 0) return;
+    const all = w.enemies.items.filter(q => q.active && q.kind === 'computador');
+    // Teto de 5 e nunca em cima do jogador: a arena enche, mas não fecha.
+    const spots = [60, 130, 200, 270, 340, 410].map(x => w.cam.x + x).filter(x => all.every(q => Math.abs(q.x - x) > 40) && Math.abs(w.near(x).x - x) > 60);
+    if (all.length >= 5 || !spots.length) return;
+    w.spawn('computador', spots[e.id % spots.length], e.y);
+    w.float('DEU NESSE TAMBÉM!', e.x, e.y - 34);
+  },
+  draw(e, p) {
+    const warn = e.age % 140 > 70 && e.age % 140 < 100;
+    p.foot(e.age % 40 < 20 || warn ? 'comp1' : 'comp0', e.x + (warn && p.t % 4 < 2 ? 1 : 0), e.y, e.dir < 0, e.flash > 0);
+    if (e.age % 260 > 210 && p.t % 8 < 5) p.text('COPIANDO...', e.x, e.y - 32, 0xff5050);
+  },
+};

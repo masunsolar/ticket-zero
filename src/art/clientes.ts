@@ -70,6 +70,20 @@ const FIGURES: Record<string, Figure> = {
     torso(p, x, y) { p.line(x + 1, y - 10, x + 5, y + 2, 'w', 3).line(x - 4, y - 11, x + 3, y + 3, 'V', 2).rect(x + 3, y + 5, 2, 2, 'y').rect(x - 7, y - 4, 4, 5, 'y'); },
     hand(p, x, y) { p.rect(x - 1, y - 11, 11, 14, 'T').rect(x, y - 9, 9, 11, 'w').rect(x + 2, y - 12, 5, 3, 'g').rect(x + 1, y - 7, 7, 1, 'r').rect(x + 1, y - 5, 5, 1, 'g').rect(x + 1, y - 3, 7, 1, 'g').rect(x + 1, y - 1, 4, 1, 'g'); },
   },
+  gaucho: {
+    skin: 's', shade: 'S', top: 'l', topLo: 'g', legs: 'm', legsLo: 'M', shoe: 'h', wide: 12,
+    // Chapéu de aba larga, lenço, bigodão e meia cara de metal com olho de laser.
+    head(p, x, y, o) { face(p, x, y, 's', 'S', o); p.rect(x - 9, y - 6, 8, 14, 'g').rect(x - 9, y - 6, 1, 14, 'w').rect(x - 6, y + 4, 2, 2, 'm').rect(x + 1, y - 4, 5, 5, 'k').rect(x + 2, y - 3, 3, 3, 'r').set(x + 3, y - 2, 'w').rect(x + 1, y + 3, 10, 2, 'h').rect(x, y + 4, 3, 3, 'h').rect(x + 10, y + 4, 2, 3, 'h').ellipse(x, y - 9, 15, 3, 'H').ellipse(x, y - 13, 8, 5, 'H').rect(x - 8, y - 11, 17, 2, 'r').line(x + 1, y - 7, x + 6, y - 5, 'k').line(x + 12, y - 7, x + 8, y - 5, 'k'); },
+    torso(p, x, y) { p.rect(x - 5, y - 13, 13, 4, 'r').line(x + 2, y - 10, x + 6, y - 2, 'r', 3).line(x + 1, y - 10, x - 3, y - 3, 'R', 3).rect(x - 11, y + 8, 24, 4, 'T').rect(x, y + 7, 6, 6, 'y').rect(x - 8, y - 2, 5, 6, 'G').rect(x - 7, y - 1, 3, 1, 'c').rect(x - 7, y + 1, 3, 1, 'n'); },
+    hand(p, x, y) { p.line(x - 1, y - 9, x + 7, y - 3, 'k', 4).rect(x - 4, y - 12, 6, 6, 'k').rect(x + 5, y - 4, 6, 6, 'k').rect(x - 2, y - 11, 2, 2, 'r').line(x + 7, y + 2, x + 2, y + 9, 'k'); },
+  },
+  exigente: {
+    skin: 's', shade: 'S', top: 'C', topLo: 'J', legs: 'k', legsLo: 'M', shoe: 'r', wide: 11,
+    // Coque apertado, óculos na ponta do nariz e sobrancelha que nunca desce.
+    head(p, x, y, o) { p.ellipse(x - 6, y - 11, 6, 6, 'R').ellipse(x - 1, y - 3, 11, 10, 'R'); face(p, x + 1, y, 's', 'S', o); p.ellipse(x - 1, y - 9, 9, 3, 'R').rect(x + 2, y - 4, 5, 5, 'y').rect(x + 3, y - 3, 3, 3, 'w').rect(x + 8, y - 4, 4, 5, 'y').rect(x + 9, y - 3, 2, 3, 'w').rect(x + 4, y - 2, 2, 2, 'k').rect(x + 9, y - 2, 2, 2, 'k').line(x + 1, y - 8, x + 6, y - 6, 'k', 2).line(x + 12, y - 9, x + 8, y - 6, 'k', 2).rect(x - 10, y - 14, 3, 1, 'y').rect(x + 3, y + 6, 6, 1, 'r'); },
+    torso(p, x, y) { p.line(x + 2, y - 11, x + 4, y + 4, 'w', 4).line(x - 3, y - 11, x + 2, y + 5, 'J', 2).line(x + 9, y - 10, x + 6, y + 5, 'J', 2).rect(x + 3, y - 8, 3, 3, 'r').rect(x - 9, y - 3, 5, 4, 'y').rect(x - 8, y - 2, 3, 1, 'r').rect(x - 10, y + 9, 22, 3, 'k'); },
+    hand(p, x, y) { p.rect(x - 2, y - 13, 6, 6, 'T').rect(x - 1, y - 8, 4, 5, 't').rect(x - 6, y - 4, 14, 5, 'm').rect(x - 6, y + 1, 14, 3, 'r'); },
+  },
 };
 
 export function addClients(o: Sprites): void {
@@ -77,7 +91,7 @@ export function addClients(o: Sprites): void {
     for (const pose of ['idle', 'ergue', 'aponta'] as const) o.set(`${k}_${pose}`, client(f, pose));
     if (!f.chair) for (let i = 0; i < 8; i++) o.set(`${k}_r${i}`, client(f, i));
     // O retrato é a própria cabeça ampliada: um desenho só para manter.
-    const face2 = new Pix(24, 24).rect(0, 0, 24, 24, { urgencia: 'Y', minutinho: 'T', clicador: 'C', gestora: 'P' }[k]!);
+    const face2 = new Pix(24, 24).rect(0, 0, 24, 24, { urgencia: 'Y', minutinho: 'T', clicador: 'C', gestora: 'P', gaucho: 'o', exigente: 'N' }[k]!);
     face2.ellipse(10, 28, 12, 8, f.top).rect(8, 18, 7, 5, f.shade);
     f.head(face2, 11, 12, false);
     o.set(`ret_${k}`, face2.scale(2));
@@ -122,6 +136,15 @@ export function addClients(o: Sprites): void {
     for (const x of k ? [6, 16, 26] : [10, 22]) r.rect(x, 1, 3, 6, 'l').rect(x, 3, 3, 4, 'r');
     o.set(`l_rotor${k}`, r.outline());
   }
+
+  // ---- peças dos chefes finais
+  o.set('e_telefone', new Pix(17, 13).line(3, 4, 13, 4, 'r', 4).rect(1, 4, 6, 6, 'r').rect(10, 4, 6, 6, 'r').rect(2, 8, 4, 2, 'R').rect(11, 8, 4, 2, 'R').rect(3, 3, 10, 1, 'o').outline());
+  o.set('e_sinal', new Pix(16, 16).ellipse(8, 8, 7, 7, 'y').ellipse(8, 8, 5, 5, 'k').ellipse(8, 8, 3, 3, 'o').rect(7, 7, 2, 2, 'w').outline('Y'));
+  o.set('l_carimbao', new Pix(66, 62).box(25, 1, 16, 14, 'T', 't', 'D').rect(28, 14, 10, 14, 't').rect(28, 14, 2, 14, 'w').box(5, 27, 56, 20, 'm', 'G', 'M').box(2, 46, 62, 14, 'r', 'o', 'R').rect(10, 32, 46, 9, 'w').rect(14, 35, 38, 3, 'R').outline());
+  const gate = new Pix(28, 64).box(2, 4, 8, 59, 'g', 'w', 'G').rect(3, 8, 6, 5, 'r');
+  for (const y of [18, 32, 46]) gate.rect(10, y, 16, 4, 'l').rect(10, y + 3, 16, 1, 'G').rect(22, y, 4, 4, 'r');
+  o.set('l_catraca', gate.outline());
+  for (const k of [0, 1]) o.set(`comp${k}`, new Pix(32, 30).box(3, 2, 26, 19, 'l', 'w', 'g').rect(6, 5, 20, 13, k ? 'R' : 'B').rect(k ? 14 : 8, k ? 6 : 8, k ? 4 : 12, k ? 7 : 1, k ? 'w' : 'c').rect(k ? 14 : 8, k ? 15 : 11, k ? 4 : 8, k ? 2 : 1, k ? 'w' : 'c').rect(13, 21, 6, 4, 'g').box(5, 24, 22, 5, 'l', 'w', 'G').rect(23, 26, 2, 1, k ? 'r' : 'n').outline());
 
   // ---- cenário de laboratório
   const D = (k: string, w: number, h: number, f: (p: Pix) => void): void => { const p = new Pix(w, h); f(p); o.set(`d_${k}`, p.outline(0x24323a)); };

@@ -1,5 +1,6 @@
 import type { ThemeId } from '../sim/level';
 import type { Who } from '../sim/types';
+import { SUPREMOS } from './supremos';
 
 /** Ator em cena: sprite, x, y (pés) e ampliação. walk desloca devagar durante a cena. */
 export interface Actor { f: string; x: number; y: number; n?: number; flip?: boolean; walk?: number; anim?: string }
@@ -8,13 +9,13 @@ export interface Shot { bg: ThemeId; title?: string; actors: Actor[]; lines: [Wh
   end?: boolean }
 
 /** Entrada de um cliente: o Téo no telefone e o pedido. */
-const ask = (who: Who, title: string, prop: string, lines: [Who, string][]): Shot => ({
-  bg: 'laboratorio', title, sfx: 'alerta', lines,
+const ask = (who: Who, title: string, prop: string, lines: [Who, string][], bg: ThemeId = 'laboratorio'): Shot => ({
+  bg, title, sfx: 'alerta', lines,
   actors: [{ f: prop, x: 410, y: 176, n: 1 }, { f: 'teo_calmo', x: 130, y: 176, n: 2 }, { f: `${who}_ergue`, x: 310, y: 176, n: 1, flip: true }],
 });
 /** Derrota: o cliente some da linha e o ticket é fechado. */
-const closed = (who: Who, title: string, lines: [Who, string][]): Shot => ({
-  bg: 'laboratorio', title, sfx: 'liberado', end: true, lines,
+const closed = (who: Who, title: string, lines: [Who, string][], bg: ThemeId = 'laboratorio'): Shot => ({
+  bg, title, sfx: 'liberado', end: true, lines,
   actors: [{ f: 'd_bancada', x: 60, y: 176, n: 1 }, { f: 'teo_calmo', x: 160, y: 176, n: 2 }, { f: `${who}_idle`, x: 320, y: 176, n: 1, flip: true }, { f: 'l_laudo', x: 240, y: 120, n: 2 }],
 });
 
@@ -71,9 +72,19 @@ export const CUTSCENES: Shot[][] = [
     { bg: 'nucleo', actors: [{ f: 'mae_cab0', x: 330, y: 150 }, { f: 'teo_f_stand', x: 130, y: 176, n: 2 }], shake: true, sfx: 'rugido',
       lines: [['mae', 'ERRO 0X851: TÉCNICO PERSISTENTE.'], ['duda', 'É A ENTRADA DO NÚCLEO. DAQUI PRA FRENTE O RÁDIO CHIA.'], ['teo', 'DUDA, SE EU NÃO VOLTAR... NÃO DEIXA O KAUÃ COM A SENHA DE ADMIN.']] },
   ],
-  [ // final
-    { bg: 'nucleo', actors: [{ f: 'mae_boca0', x: 310, y: 176 }, { f: 'teo_f_stand', x: 150, y: 176, n: 2 }], shake: true, sfx: 'chefe',
+  [
+    { bg: 'nucleo', actors: [{ f: 'mae_boca0', x: 310, y: 176 }, { f: 'teo_f_stand', x: 150, y: 176, n: 2 }], shake: true, sfx: 'chefe', end: true,
       lines: [['mae', 'ERRO... ERRO... POR QUE... NÃO TENTOU... LIGAR PARA O SUPORTE?'], ['teo', 'EU SOU O SUPORTE.'], ['teo', '*TIRA DA TOMADA*']] },
+    { bg: 'escritorio', title: 'SEXTA-FEIRA, 23H41', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }, { f: 'e_telefone', x: 300, y: 118, n: 2 }], sfx: 'senha', shake: true,
+      lines: [['teo', 'ACABOU. SILÊNCIO. NENHUMA IMPRESSORA...'], ['duda', 'TÉO. LINHA 1. ELE NÃO QUIS ABRIR CHAMADO.'], ['duda', 'E TEM UMA SENHORA NA LINHA 2 DIZENDO QUE O SILÊNCIO NÃO FICOU BOM.']] },
+    ask('gaucho', SUPREMOS.gaucho.ticket, 'd_senha', SUPREMOS.gaucho.entrada, 'pampa'),
+  ],
+  [
+    closed('gaucho', 'LIGAÇÃO ENCERRADA', SUPREMOS.gaucho.derrota, 'pampa'),
+    ask('exigente', SUPREMOS.exigente.ticket, 'd_estante', SUPREMOS.exigente.entrada, 'reparticao'),
+  ],
+  [ // final
+    closed('exigente', 'AJUSTE ENTREGUE', SUPREMOS.exigente.derrota, 'reparticao'),
     { bg: 'escritorio', title: 'SEXTA-FEIRA, 23H58', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }, { f: 'duda_calmo', x: 360, y: 176, n: 2, flip: true }],
       lines: [['duda', '851 CHAMADOS FECHADOS. NADA MAL PRA QUEM IA SAIR ÀS SEIS.'], ['kaua', 'EU AJUDEI!'], ['teo', 'FALTA UM. "IMPRESSORA NÃO IMPRIME". RESOLVIDO. FECHAR TICKET.']] },
     { bg: 'escritorio', title: 'TICKET #000 FECHADO', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }], sfx: 'liberado',
