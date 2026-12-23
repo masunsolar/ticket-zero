@@ -6,6 +6,7 @@ import { Pool } from './pool';
 import { makeProp, type Prop, type Surface } from './props';
 import { Rng } from './rng';
 import { FOE_SHOTS, type FoeShot } from './shots';
+import { Bugs } from './bugs';
 import { ENERGY, type BuffId } from './energy';
 import { PLAYER_SHOTS, randomDrop, WEAPONS, type PlayerShot } from './weapons';
 import { ENEMIES, Enemy, type EnemyKind } from './enemies';
@@ -54,6 +55,7 @@ export class World {
   readonly floats = new Pool(10, () => new Float());
   readonly props: Prop[];
   readonly surfaces: Surface[];
+  readonly bugs = new Bugs();
   boss: Boss | null = null;
   bossIntro = 0;
   /** Passos desde a derrota do chefe. */
@@ -106,15 +108,19 @@ export class World {
 
   get vertical(): boolean { return this.level.data.dir === 'up'; }
 
-  step(inputs: readonly Input[]): void {
+  /** false = o mundo não andou (pausa de impacto ou tela "travada"); quem chamou guarda os comandos. */
+  step(inputs: readonly Input[]): boolean {
     this.savePrev();
-    if (this.hitstop > 0) { this.hitstop--; return; }
+    if (this.hitstop > 0) { this.hitstop--; return false; }
+    if (this.bugs.step(this)) return false;
+    const inv = this.bugs.on('invertido');
     this.tick++;
     this.run.stats.steps++;
     if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - 0.35);
     for (const p of this.props) p.step(this);
     for (const p of this.players) {
-      p.step(this, inputs[p.index]);
+      const i = inputs[p.index];
+      p.step(this, inv ? { ...i, x: -i.x, y: -i.y } : i);
       if (p.alive) this.clampToCamera(p);
     }
     this.camera();
@@ -126,6 +132,7 @@ export class World {
     this.stepItems();
     this.stepParticles();
     if (this.state !== 'clear' && this.players.every(p => p.out)) this.state = 'over';
+    return true;
   }
 
   /** Guarda a posição anterior de tudo: o desenho interpola entre ela e a atual. */
@@ -198,6 +205,7 @@ export class World {
     const k = d.g ? 1 : this.run.diff.speed; // tiros em arco são calculados para acertar o alvo; não escalar
     b.foe = kind; b.w = d.w; b.h = d.h; b.life = life;
     b.x = b.px = x; b.y = b.py = y; b.vx = vx * k; b.vy = vy * k; b.rot = 0;
+    b.owner = -Math.sign(vx); // para que lado o bumerangue volta
   }
   aimShot(kind: FoeShot, x: number, y: number, speed: number, off = 0): void {
     const p = this.near(x);
@@ -244,7 +252,7 @@ export class World {
     f.text = text; f.x = x; f.y = y; f.life = 50;
   }
   /** Enche a barra do especial. */
-  private charge(n: number): void {
+  charge(n: number): void {
     const s = this.run.players[0];
     if (s.charge < 100 && (s.charge = Math.min(100, s.charge + n)) === 100) this.sfx('cheio');
   }
@@ -443,6 +451,7 @@ export class World {
       this.state = 'clear';
       this.clearT = 0;
       this.hitstop = 14;
+      this.bugs.end(this);
       this.foeShots.clear();
       for (const e of this.enemies.items) if (e.active && e.def.debris) this.killEnemy(e);
       this.addScore(5000);
@@ -500,8 +509,8 @@ export class World {
     const boss = this.boss!;
     this.burst(x, y, 'faisca', 2);
     if (boss.boxes[i].weak) {
-      boss.onHit(i, dmg, this);
-      if (boss.flash <= -6) boss.flash = 3; // rajada não pode deixar o chefe branco o tempo todo
+      const hurt = boss.onHit(i, dmg, this) !== false;
+      if (hurt && boss.flash <= -6) boss.flash = 3; // rajada não pode deixar o chefe branco o tempo todo
       this.run.stats.hits++;
       this.charge(dmg * 2);
       this.sfx('acerto');
@@ -525,6 +534,7 @@ export class World {
     for (const b of this.foeShots.items) {
       if (!b.active) continue;
       const d = FOE_SHOTS[b.foe];
+      if ('back' in d) b.vx += b.owner * d.back;
       b.vy += d.g; b.x += b.vx; b.y += b.vy; b.rot += d.r;
       if (--b.life <= 0 || b.x < c.x - 40 || b.x > c.x + VIEW_W + 40 || b.y > c.y + VIEW_H + 20 || b.y < c.y - 120) { b.active = false; continue; }
       if (b.foe !== 'celula' && b.foe !== 'onda' && b.y > c.y && isSolid(this.grid.atPx(b.x, b.y + b.h / 2))) {
@@ -623,6 +633,7 @@ export class World {
       p.rect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size, q.color, Math.min(1, (q.life / q.max) * 2));
     }
     still();
+    this.bugs.draw(p, this);
     for (const f of this.floats.items) if (f.active) p.text(f.text, f.x, f.y, 0xfff27a);
   }
 }

@@ -34,7 +34,7 @@ export class Impressauro extends Boss {
   }
   private get open(): boolean { return this.state === 'atolado' && this.t > 30 && this.t < 290; }
 
-  protected override onStage2(w: World): void { w.say('duda', 'ELE FICOU BRAVO. ISSO NÃO TAVA NO MANUAL. CORRE QUANDO ELE CISCAR!'); }
+  protected override onStage(w: World): void { w.say('duda', 'ELE FICOU BRAVO. ISSO NÃO TAVA NO MANUAL. CORRE QUANDO ELE CISCAR!'); }
 
   protected update(w: World): void {
     const p = w.near(this.x), s2 = this.stage === 2;

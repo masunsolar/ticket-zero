@@ -37,7 +37,7 @@ async function menus() {
     if (c) { const s = await world(page, w => ({ cp: w.checkpoint, l: w.run.players[0].lives, sc: w.run.score, st: w.state, c: w.run.continues })); check('continue volta do checkpoint', s.cp === 0 && s.l === 30 && s.sc === 0 && s.st === 'play' && s.c === 0, JSON.stringify(s)); }
   }
   check('sem continues, volta ao título', await active(page) === 'titulo');
-  await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(300); await shot('m_opcoes');
+  await keys(page, 'ArrowDown', 'ArrowDown', 'Enter'); await page.waitForTimeout(300); await shot('m_opcoes');
   await keys(page, 'Escape'); await page.waitForTimeout(200);
   await keys(page, 'ArrowUp', 'Enter'); await page.waitForTimeout(300);
   await keys(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter'); await shot('m_controles');
@@ -50,6 +50,27 @@ async function menus() {
   await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(500);
   check('debug: vai ao chefe', await world(page, w => w.checkpoint === w.level.checkpoints.length - 1));
   check('menus sem erro no console', !errors.length, errors.join('|')); await browser.close();
+}
+
+/** Modo Chefes: começa direto na antessala, só passa pelos clientes e termina nos créditos sem mexer no progresso. */
+async function chefes() {
+  const { browser, page, errors } = await open();
+  const shot = n => page.screenshot({ path: `shots/${n}.png` });
+  await keys(page, 'ArrowDown', 'Enter'); await shot('b_menu');
+  await keys(page, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter', 'Enter'); await page.waitForTimeout(400);
+  await shot('b_cena'); await keys(page, 'Escape'); await page.waitForTimeout(500);
+  const r = await world(page, (w, s) => ({ n: s.data_.level, cp: w.checkpoint, b: w.run.bosses }));
+  check('Chefes: abre na antessala do cliente escolhido', r.n === 7 && r.cp === 0 && r.b, JSON.stringify(r));
+  await world(page, w => { w.god = true; for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]); });
+  await page.waitForTimeout(3500);
+  await world(page, w => { w.boss.hp = 0; });
+  await page.waitForFunction(() => window.__game.scene.isActive('cena'), null, { timeout: 15000 });
+  await page.waitForTimeout(2500); await shot('b_fim');
+  await keys(page, 'Escape'); await page.waitForTimeout(500);
+  check('Chefes: depois do último vêm os créditos', await active(page) === 'creditos', await active(page)); await shot('b_creditos');
+  const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero') ?? '{}'));
+  check('Chefes: não mexe no progresso da campanha', !sv.reached && !sv.finished, JSON.stringify({ r: sv.reached, f: sv.finished }));
+  check('Chefes sem erro no console', !errors.length, errors.join('|')); await browser.close();
 }
 
 async function gamepad() {
@@ -91,9 +112,21 @@ async function velocidade() {
 }
 
 async function custo() {
+  await cheia('fase final', 8, 2);
+  // Luta com a Gestora no terceiro estágio e o piso desmoronando e voltando o tempo todo.
+  await cheia('clientes', 7, 0, w => {
+    w.bossIntro = 0;
+    for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]);
+    w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.boss.dyingStep = () => {};
+    const step = w.step.bind(w);
+    w.step = i => { w.boss.hp = Math.max(w.boss.hp, 20); if (!w.bugs.kind) w.bugs.start(w, 'planilha'); return step(i); };
+  });
+}
+async function cheia(nome, fase, checkpoint, prep) {
   const { browser, page, errors } = await open();
-  await jump(page, 4, { god: true, checkpoint: 2 });
+  await jump(page, fase, { god: true, checkpoint });
   await page.waitForTimeout(800);
+  if (prep) await world(page, prep);
   const r = await page.evaluate(async () => {
     const g = window.__game, s = g.scene.getScene('jogo'), w = s.world, ms = [], gaps = [];
     let a0 = 0;
@@ -116,8 +149,8 @@ async function custo() {
     const q = (a, p) => +a[Math.floor(a.length * p)].toFixed(2);
     return { peak, quadros: gaps.length, fps: +(gaps.length / 8).toFixed(1), cpuMed: q(ms, 0.5), cpuP99: q(ms, 0.99), gapP99: q(gaps, 0.99) };
   });
-  await page.screenshot({ path: 'shots/m_cheia.png' });
-  check('cena cheia: CPU p99 por quadro abaixo de 8 ms', r.cpuP99 < 8, JSON.stringify(r));
+  await page.screenshot({ path: `shots/m_cheia${fase}.png` });
+  check(`cena cheia (${nome}): CPU p99 por quadro abaixo de 8 ms`, r.cpuP99 < 8, JSON.stringify(r));
   check('cena cheia sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
@@ -131,7 +164,7 @@ async function vazamento() {
     const own = await page.evaluate(() => { const g = window.__game, n = e => e.eventNames().reduce((s, k) => s + e.listenerCount(k), 0); return { ouvintes: n(g.events) + n(g.scale) + g.scene.scenes.reduce((s, c) => s + n(c.events), 0), texturas: Object.keys(g.textures.list).length }; });
     return { mb: +(m.JSHeapUsedSize / 1e6).toFixed(1), dom: m.JSEventListeners, ...own };
   };
-  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 5); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
+  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 9); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
   await cycle(10); const a = await measure();
   await cycle(60); const b = await measure();
   check('60 reinícios não acumulam memória nem ouvintes', b.mb - a.mb < 4 && b.dom <= a.dom && b.ouvintes <= a.ouvintes && b.texturas === a.texturas, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
@@ -170,7 +203,7 @@ async function mouse() {
   const { browser, page, errors } = await open();
   const at = (x, y) => page.mouse.move(x * 2, y * 2); // a tela de teste tem o dobro da base
   const click = async (x, y) => { await at(x, y); await page.waitForTimeout(60); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up(); await page.waitForTimeout(120); };
-  await click(240, 172); // CONTROLES
+  await click(240, 187); // CONTROLES
   await page.waitForTimeout(300);
   check('mouse: menu abre CONTROLES', await active(page) === 'controles', await active(page));
   await click(210, 157); await keys(page, 'KeyT');
@@ -229,7 +262,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, mouse, toque, menus, gamepad, velocidade, custo, vazamento };
+const all = { teclas, mouse, toque, menus, chefes, gamepad, velocidade, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

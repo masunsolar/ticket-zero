@@ -22,6 +22,7 @@ export abstract class Boss {
   state = 'espera';
   t = 0;
   stage = 1;
+  readonly stages: number = 2;
   readonly boxes: HitBox[] = [];
   /** Chão da arena. */
   readonly floor: number;
@@ -38,20 +39,21 @@ export abstract class Boss {
   tick(w: World): void {
     this.t++;
     if (this.flash > -6) this.flash--;
-    if (this.stage === 1 && this.hp <= this.maxHp / 2) {
-      this.stage = 2;
+    if (this.stage < this.stages && this.hp <= this.maxHp * (1 - this.stage / this.stages)) {
+      this.stage++;
       w.shake(5);
       w.sfx('furia');
-      this.onStage2(w);
+      this.onStage(w);
     }
     this.update(w);
   }
   intro(_w: World): void { /* maioria dos chefes entra parada */ }
-  protected onStage2(_w: World): void { /* opcional */ }
+  protected onStage(_w: World): void { /* opcional */ }
   protected abstract update(w: World): void;
   abstract draw(p: Painter, w: World): void;
 
-  onHit(_i: number, dmg: number, _w: World): void { this.hp -= dmg; }
+  /** Devolver false = o alvo não era o corpo do chefe (não pisca). */
+  onHit(_i: number, dmg: number, _w: World): void | false { this.hp -= dmg; }
 
   dyingStep(w: World): void {
     if (this.flash > -6) this.flash--;

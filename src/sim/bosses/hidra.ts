@@ -69,7 +69,7 @@ export class Hidra extends Boss {
     if (extra) { this.grow(extra, w); this.order.push(extra.num); }
   }
 
-  protected override onStage2(w: World): void { w.say('duda', 'O PISO VAI DAR CHOQUE. OLHA O LADO QUE PISCA E VAI PRO OUTRO.'); }
+  protected override onStage(w: World): void { w.say('duda', 'O PISO VAI DAR CHOQUE. OLHA O LADO QUE PISCA E VAI PRO OUTRO.'); }
 
   protected update(w: World): void {
     if (this.state === 'exposta') {

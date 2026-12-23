@@ -20,7 +20,7 @@ const CODES: Record<string, string> = {
 /** Fase 5. Três formas: gabinete na parede, cabeça voadora e perseguição na esteira. */
 export class Mae extends Boss {
   readonly name = 'IMPRESSORA-MÃE';
-  readonly quote = 'ERRO 0x847: HUMANO DETECTADO. SUBSTITUIR.';
+  readonly quote = 'ERRO 0X847: HUMANO DETECTADO. SUBSTITUIR.';
   form = 1;
   private n = 0;
   private reach = 0;
@@ -47,7 +47,7 @@ export class Mae extends Boss {
     w.foeShots.clear();
     for (const e of w.enemies.items) if (e.active && e.def.debris) w.killEnemy(e);
     w.addScore(3000);
-    w.say('mae', this.form === 2 ? 'ERRO 0x02: CARCAÇA REMOVIDA. DESEMPENHO MELHOROU.' : 'ERRO 0x03: MODO PERSEGUIÇÃO. CORRA. RECOMENDADO.');
+    w.say('mae', this.form === 2 ? 'ERRO 0X02: CARCAÇA REMOVIDA. DESEMPENHO MELHOROU.' : 'ERRO 0X03: MODO PERSEGUIÇÃO. CORRA. RECOMENDADO.');
     this.go('troca');
   }
 

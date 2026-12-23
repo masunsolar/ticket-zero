@@ -17,7 +17,7 @@ npm run dev
 | `npm run dev` | Servidor de desenvolvimento, com menu de debug em **F2** |
 | `npm run build` | Checa os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` para conferir. Abrir o `index.html` direto do disco não funciona: módulos JS exigem HTTP |
-| `npm test` | Regras e robô que atravessa as 5 fases (Node, poucos segundos) |
+| `npm test` | Regras e robô que atravessa as 9 fases (Node, poucos segundos) |
 
 Testes no navegador (precisam do Playwright, que não vem instalado para manter o projeto leve). Com
 o `npm run dev` ligado:
@@ -51,14 +51,43 @@ node tests/navegador.mjs
 
 ## Itens
 
-Derrube os drones para pegar o que eles carregam. O Kauã também solta itens.
+Derrube os drones para pegar o que eles carregam. O Kauã também solta itens, e nos chefes passa um
+drone de tempos em tempos.
 
 | Letra | Item | Efeito |
 |---|---|---|
 | M, S, L, F | Armas | Teclado Mecânico, Ar Comprimido, Laser e Format C: |
-| C | Café | Absorve um toque. Não protege de quedas |
-| V | Crachá | Mais uma vida (fases 2, 4 e 5) |
-| R | Já tentou reiniciar? | Limpa a tela (fase 5) |
+| C | Café (comum) | 8 s andando e atirando um pouco mais rápido. A xícara também absorve um toque, mas não quedas |
+| E | Monstrão 220V (raro) | 10 s com velocidade e cadência bem maiores; encostar derruba inimigos comuns. Depois, 2 s de ressaca |
+| A | Touro Alado (raro) | 10 s voando. No fim, plana até um chão seguro |
+| V | Crachá | Mais uma vida (fases 2 e 4, Gestora e fase final) |
+| R | Já tentou reiniciar? | Limpa a tela (fase final) |
+
+Só um energético vale por vez: pegar outro substitui. O tempo aparece abaixo da barra de especial e
+pisca nos últimos 2 segundos. Morrer ou trocar de fase encerra o efeito; pausar congela.
+
+## Os Clientes (atualização Dia do Suporte)
+
+Homenagem ao Dia do Suporte da Uniware e a quem atende laboratório o dia inteiro. São quatro fases
+curtas entre a sala do Dr. Prazo e o Núcleo. Personagens, exames e telas são inventados.
+
+| Cliente | Quer que você | Marca registrada |
+|---|---|---|
+| Dona Urgência | Libere os laudos dela | Carimbos e uma fila de pacientes na arena |
+| Seu Só-Um-Minutinho | Aceite o acesso remoto | Cabo que puxa (pule 3 vezes), cronômetros. Volta uma vez depois de "derrotado" |
+| Doutor Cliquei-em-Tudo | Recadastre os exames | 40 janelas, faixas "EXCLUIR" e bugs em sequência |
+| A Gestora do "Era Pra Ontem" | Faça quatro coisas ao mesmo tempo | 3 estágios. O analisador bloqueia tiros: mire nela |
+
+Todos também usam:
+
+- **Laudos** que voltam como bumerangue ou caem em pilhas sólidas. Atire na pilha para abrir caminho.
+- **Mensagens de erro**: seguram tiros e servem de plataforma. Atire no **OK** para fechar.
+- **Bug impossível**: controles invertidos, chão de planilha, Téo duplicado, gravidade ao contrário ou
+  tela travada. O aviso no meio da tela aparece 1,7 s antes e diz o que fazer.
+- **"Faz pra mim?"**: cumpra a tarefa e ganhe meia barra de especial; ignore e o chefe recupera 8% da vida.
+
+**CHEFES: OS CLIENTES**, no menu, joga só essas lutas e não mexe no progresso da campanha. Em
+desenvolvimento, **F2** vai direto a qualquer chefe e entrega qualquer item.
 
 ## Arquitetura
 
@@ -105,6 +134,22 @@ solta nesse intervalo sumiria. O `input` guarda o toque até um passo consumi-lo
 **Coyote time e jump buffer.** O jogador erra o tempo por poucos quadros e culpa o jogo. Guardar o
 pulo apertado cedo (8 passos) e aceitar o atrasado (7 passos) faz o controle parecer justo. Mude em
 `const.ts` e sinta a diferença.
+
+**Efeitos com dono.** Voo, gravidade e controles invertidos ficam no jogador e no mundo da fase, nunca
+em variável global. O jogador relê a gravidade a cada passo (`w.bugs.on('gravidade')`), em vez de
+receber "liga" e "desliga": não existe um "desliga" para alguém esquecer. O único bug que altera a fase,
+o chão de planilha, é desfeito em um lugar só (`Bugs.end`), chamado ao acabar o tempo, morrer ou vencer.
+
+**Clientes com classe base.** `bosses/cliente.ts` cuida do que é comum (laudos, janelas, bugs, tarefas) e
+cada chefe descreve só os próprios ataques e a ordem deles. Um quinto cliente seria um arquivo novo,
+uma fase em `levels/clientes.ts` e uma cena.
+
+**Fases pelo que são, não pelo número.** O código perguntava "é a fase 4?" para tocar a música final.
+Com fases novas no meio, isso quebraria. Agora música e nome ficam na lista de `levels/index.ts`, e o
+save tem versão: quem já estava na última fase continua nela.
+
+**Piso com contador de versão.** Toda mudança na grade soma 1 em `grid.version`; a cena repinta quando
+o número muda, e só os blocos diferentes. Quem altera o chão não precisa avisar ninguém.
 
 **Object pooling.** Criar e descartar centenas de tiros faz o coletor de lixo pausar o jogo no pior
 momento. `pool.ts` reaproveita objetos com um sinal `active`.

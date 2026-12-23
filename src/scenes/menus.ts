@@ -1,6 +1,6 @@
 import { audio } from '../audio/audio';
 import { DIFFICULTIES, newRun } from '../data/difficulty';
-import { LEVELS } from '../data/levels';
+import { CLIENTS, LEVELS } from '../data/levels';
 import { ACTION_NAMES, ACTIONS, input, keyLabel, padLabel, type Action } from '../input/input';
 import { Konami } from '../input/konami';
 import { persist, save } from '../save';
@@ -27,6 +27,7 @@ export class TitleScene extends UiScene {
   private konami = false;
   private flash = 0;
   private stage = 0;
+  private bosses = false;
   constructor() { super('titulo'); }
 
   create(): void {
@@ -39,7 +40,8 @@ export class TitleScene extends UiScene {
   }
   private main(): void {
     this.menu = new Menu([
-      { label: () => 'ABRIR CHAMADO', ok: () => this.levels() },
+      { label: () => 'ABRIR CHAMADO', ok: () => { this.bosses = false; this.levels(); } },
+      { label: () => 'CHEFES: OS CLIENTES', ok: () => this.clients(), hint: 'SÓ AS LUTAS DO CAPÍTULO DOS CLIENTES' },
       { label: () => 'OPÇÕES', ok: () => this.scene.start('opcoes') },
       { label: () => 'CONTROLES', ok: () => this.scene.start('controles') },
     ]);
@@ -49,7 +51,16 @@ export class TitleScene extends UiScene {
     this.stage = 0;
     const pick = (d: number): void => { this.stage = (this.stage + d + save.reached + 1) % (save.reached + 1); };
     this.menu = new Menu([
-      { label: () => `FASE ${this.stage + 1}: ${LEVELS[this.stage].name}`, side: pick, ok: () => this.difficulty(), hint: '← → ESCOLHE A FASE' },
+      { label: () => `${LEVELS[this.stage].tag}: ${LEVELS[this.stage].name}`, side: pick, ok: () => this.difficulty(), hint: '← → ESCOLHE A FASE' },
+      { label: () => 'VOLTAR', ok: () => this.main() },
+    ]);
+  }
+  private clients(): void {
+    this.bosses = true;
+    const [first, last] = CLIENTS, n = last - first + 1;
+    this.stage = first;
+    this.menu = new Menu([
+      { label: () => `${LEVELS[this.stage].tag}: ${LEVELS[this.stage].name}`, side: d => { this.stage = first + (this.stage - first + d + n) % n; }, ok: () => this.difficulty(), hint: '← → ESCOLHE O CLIENTE' },
       { label: () => 'VOLTAR', ok: () => this.main() },
     ]);
   }
@@ -61,8 +72,8 @@ export class TitleScene extends UiScene {
     this.menu.at = 1;
   }
   private start(id: string): void {
-    const run = newRun(DIFFICULTIES.find(d => d.id === id)!, this.konami);
-    this.scene.start('cena', { n: this.stage, run });
+    const run = newRun(DIFFICULTIES.find(d => d.id === id)!, this.konami, this.bosses);
+    this.scene.start('cena', { n: this.stage, run, first: true });
   }
 
   protected frame(n: number): void {
@@ -88,7 +99,7 @@ export class TitleScene extends UiScene {
     p.foot(`teo_f_r${Math.floor(p.t / 5) % 8}`, 70, 222);
     for (let i = 0; i < 3; i++) p.foot(`${['urg', 'foto', 'mex'][i]}_r${Math.floor(p.t / 4 + i * 3) % 8}`, 380 + i * 32, 222, true);
     p.rect(130, 122, 220, 84, 0x181420, 0.72);
-    this.menu.draw(p, 240, 138, 17);
+    this.menu.draw(p, 240, 136, 17);
     if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS! O RH NÃO PODE SABER.', 240, 214, 0xfff27a); }
     else if (this.konami) p.text('♥ X 30', 240, 214, 0xe04848);
     p.text(`RECORDE ${save.hiscore}`, 240, 12, 0xd8dce8);

@@ -155,9 +155,9 @@ describe('café e crachá', () => {
     const w = world(); w.players[0].s.weapon = 'L'; w.pickup(w.players[0], 'V');
     expect(w.players[0].s).toMatchObject({ lives: 4, weapon: 'L' });
   });
-  it('toda fase tem café; o crachá só aparece em três', () => {
+  it('toda fase tem café; o crachá só aparece em quatro', () => {
     const has = (id: string): number => LEVELS.filter(l => compile(l).foes.some(f => f.kind === 'drone' && f.param === id)).length;
-    expect([has('C'), has('V')]).toEqual([5, 3]);
+    expect([has('C'), has('V')]).toEqual([9, 4]);
   });
 });
 
@@ -195,9 +195,9 @@ describe('Konami', () => {
 });
 
 describe('fases', () => {
-  it('são 5, cada uma com checkpoint e um chefe diferente', () => {
+  it('são 9, cada uma com checkpoint e um chefe diferente', () => {
     const all = LEVELS.map(compile);
-    expect(new Set(all.map(l => l.boss.id)).size).toBe(5);
+    expect(new Set(all.map(l => l.boss.id)).size).toBe(9);
     for (const l of all) expect(l.checkpoints.length).toBeGreaterThan(0);
   });
   it('partida nova nasce em chão firme em todo checkpoint', () => {

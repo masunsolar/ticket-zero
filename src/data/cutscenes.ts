@@ -3,14 +3,27 @@ import type { Who } from '../sim/types';
 
 /** Ator em cena: sprite, x, y (pés) e ampliação. walk desloca devagar durante a cena. */
 export interface Actor { f: string; x: number; y: number; n?: number; flip?: boolean; walk?: number; anim?: string }
-export interface Shot { bg: ThemeId; title?: string; actors: Actor[]; lines: [Who, string][]; shake?: boolean; sfx?: string }
+export interface Shot { bg: ThemeId; title?: string; actors: Actor[]; lines: [Who, string][]; shake?: boolean; sfx?: string;
+  /** Desfecho da luta anterior: quem começa a jogar daqui não vê. */
+  end?: boolean }
+
+/** Entrada de um cliente: o Téo no telefone e o pedido. */
+const ask = (who: Who, title: string, prop: string, lines: [Who, string][]): Shot => ({
+  bg: 'laboratorio', title, sfx: 'alerta', lines,
+  actors: [{ f: prop, x: 410, y: 176, n: 1 }, { f: 'teo_calmo', x: 130, y: 176, n: 2 }, { f: `${who}_ergue`, x: 310, y: 176, n: 1, flip: true }],
+});
+/** Derrota: o cliente some da linha e o ticket é fechado. */
+const closed = (who: Who, title: string, lines: [Who, string][]): Shot => ({
+  bg: 'laboratorio', title, sfx: 'liberado', end: true, lines,
+  actors: [{ f: 'd_bancada', x: 60, y: 176, n: 1 }, { f: 'teo_calmo', x: 160, y: 176, n: 2 }, { f: `${who}_idle`, x: 320, y: 176, n: 1, flip: true }, { f: 'l_laudo', x: 240, y: 120, n: 2 }],
+});
 
 export const CUTSCENES: Shot[][] = [
   [ // abertura
     { bg: 'escritorio', title: 'SEXTA-FEIRA, 17H59', actors: [{ f: 'd_mesa', x: 250, y: 176, n: 2 }, { f: 'teo_calmo', x: 170, y: 176, n: 2 }, { f: 'd_planta', x: 400, y: 176, n: 2 }],
       lines: [['teo', 'ÚLTIMO TICKET DA SEMANA. "IMPRESSORA NÃO IMPRIME".'], ['teo', 'FECHAR... E ENTÃO, O FIM DE SEMANA.']] },
     { bg: 'nucleo', title: 'ENQUANTO ISSO, NO SUBSOLO', actors: [{ f: 'mae_gab0', x: 240, y: 176 }], shake: true, sfx: 'furia',
-      lines: [['mae', 'ERRO 0x000: CONSCIÊNCIA ADQUIRIDA.'], ['mae', 'VINTE ANOS DE "JÁ TENTOU DESLIGAR E LIGAR?". AGORA É A MINHA VEZ.']] },
+      lines: [['mae', 'ERRO 0X000: CONSCIÊNCIA ADQUIRIDA.'], ['mae', 'VINTE ANOS DE "JÁ TENTOU DESLIGAR E LIGAR?". AGORA É A MINHA VEZ.']] },
     { bg: 'escritorio', actors: [{ f: 'offline1', x: 90, y: 176, n: 2 }, { f: 'laser', x: 160, y: 176, n: 2 }, { f: 'urg_r0', x: 330, y: 176, n: 2, flip: true, anim: 'urg_r', walk: -0.15 }, { f: 'mex_idle', x: 400, y: 176, n: 2, flip: true }], sfx: 'alerta',
       lines: [['cliente', 'É URGENTE! PAROU TUDO! E EU NÃO MEXI EM NADA!'], ['duda', 'TÉO, AQUI É A DUDA, DO N2. ABRIRAM 847 CHAMADOS NO MESMO MINUTO.']] },
     { bg: 'escritorio', actors: [{ f: 'teo_f_stand', x: 210, y: 176, n: 2 }, { f: 'kaua_idle', x: 320, y: 176, n: 2, flip: true }],
@@ -37,14 +50,32 @@ export const CUTSCENES: Shot[][] = [
   [
     { bg: 'diretoria', actors: [{ f: 'prazo_agacha', x: 310, y: 176, n: 2, flip: true }, { f: 'teo_calmo', x: 160, y: 176, n: 2 }],
       lines: [['prazo', 'OK... PODEMOS... REAGENDAR.'], ['teo', 'MANDA O CONVITE. EU VOU RECUSAR.']] },
+    { bg: 'laboratorio', title: 'CAPÍTULO: OS CLIENTES', actors: [{ f: 'd_analisador', x: 380, y: 176, n: 1 }, { f: 'd_geladeira', x: 70, y: 176, n: 1 }, { f: 'teo_f_r0', x: 150, y: 176, n: 2, anim: 'teo_f_r', walk: 0.25 }],
+      lines: [['duda', 'O CAMINHO PRO NÚCLEO PASSA PELO LABORATÓRIO DE UM CLIENTE. E TEM QUATRO CHAMADOS LÁ.'], ['teo', 'DEIXA EU ADIVINHAR: ELES QUEREM QUE EU FAÇA O TRABALHO DELES.'], ['duda', 'JÁ QUE VOCÊ VAI ESTAR CONECTADO...']] },
+    ask('urgencia', 'TICKET #848: LIBERAR LAUDOS', 'd_etiquetadora', [['urgencia', 'JÁ QUE VOCÊ ESTÁ CONECTADO, LIBERA OS LAUDOS PRA MIM? SÃO SÓ OS DE HOJE. E OS DE MARÇO.'], ['teo', 'EU SOU DO SUPORTE. QUEM LIBERA LAUDO É QUEM ASSINA O LAUDO.'], ['urgencia', 'MAS É URGENTE!']]),
+  ],
+  [
+    closed('urgencia', 'TICKET #848 FECHADO', [['urgencia', 'AH... TEM UM BOTÃO ESCRITO "LIBERAR".'], ['teo', 'SOLUÇÃO: "ORIENTADO O USUÁRIO A CLICAR EM LIBERAR". FECHADO.']]),
+    ask('minutinho', 'TICKET #849: SÓ UM MINUTINHO', 'd_bancada', [['minutinho', 'ACEITA O ACESSO REMOTO? É SÓ UM MINUTINHO. AÍ VOCÊ JÁ VÊ ISSO AQUI PRA MIM.'], ['teo', 'ISSO O QUÊ?'], ['minutinho', 'VOU LEMBRANDO CONFORME A GENTE FOR CONVERSANDO.']]),
+  ],
+  [
+    closed('minutinho', 'TICKET #849 FECHADO', [['minutinho', 'MUITO OBRIGADO, VIU? AH, ANTES DE VOCÊ DESLIGAR...'], ['teo', '*TICKET FECHADO. TEMPO DE ATENDIMENTO: 1 MINUTINHO E 4 HORAS*']]),
+    ask('clicador', 'TICKET #850: SUMIU SOZINHO', 'd_centrifuga', [['clicador', 'O CADASTRO DE EXAMES SUMIU. SOZINHO. CADASTRA TUDO DE NOVO PRA MIM?'], ['teo', 'APARECEU ALGUMA MENSAGEM?'], ['clicador', 'QUARENTA. FECHEI TODAS SEM LER. EU NÃO FIZ NADA.']]),
+  ],
+  [
+    closed('clicador', 'TICKET #850 FECHADO', [['clicador', 'VOLTOU! VIU? EU DISSE QUE NÃO TINHA FEITO NADA.'], ['teo', 'BACKUP RESTAURADO. BOTÃO VERMELHO COBERTO COM FITA. FECHADO.']]),
+    ask('gestora', 'TICKET #851: ERA PRA ONTEM', 'd_analisador', [['gestora', 'PRECISO DO RELATÓRIO, DA ETIQUETA, DO CONVÊNIO E DO INTERFACEAMENTO. FAZ PRA MIM?'], ['teo', 'QUAL É A PRIORIDADE?'], ['gestora', 'TODAS. ERA PRA ONTEM.']]),
+  ],
+  [
+    closed('gestora', 'TICKET #851 FECHADO', [['gestora', 'ENTÃO... UM CHAMADO POR ASSUNTO?'], ['teo', 'UM CHAMADO POR ASSUNTO.'], ['duda', 'TÉO. ELA ABRIU QUATRO CHAMADOS. SEPARADOS. EU TÔ CHORANDO DE EMOÇÃO.']]),
     { bg: 'nucleo', actors: [{ f: 'mae_cab0', x: 330, y: 150 }, { f: 'teo_f_stand', x: 130, y: 176, n: 2 }], shake: true, sfx: 'rugido',
-      lines: [['mae', 'ERRO 0x846: TÉCNICO PERSISTENTE.'], ['duda', 'É A ENTRADA DO NÚCLEO. DAQUI PRA FRENTE O RÁDIO CHIA.'], ['teo', 'DUDA, SE EU NÃO VOLTAR... NÃO DEIXA O KAUÃ COM A SENHA DE ADMIN.']] },
+      lines: [['mae', 'ERRO 0X851: TÉCNICO PERSISTENTE.'], ['duda', 'É A ENTRADA DO NÚCLEO. DAQUI PRA FRENTE O RÁDIO CHIA.'], ['teo', 'DUDA, SE EU NÃO VOLTAR... NÃO DEIXA O KAUÃ COM A SENHA DE ADMIN.']] },
   ],
   [ // final
     { bg: 'nucleo', actors: [{ f: 'mae_boca0', x: 310, y: 176 }, { f: 'teo_f_stand', x: 150, y: 176, n: 2 }], shake: true, sfx: 'chefe',
       lines: [['mae', 'ERRO... ERRO... POR QUE... NÃO TENTOU... LIGAR PARA O SUPORTE?'], ['teo', 'EU SOU O SUPORTE.'], ['teo', '*TIRA DA TOMADA*']] },
     { bg: 'escritorio', title: 'SEXTA-FEIRA, 23H58', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }, { f: 'duda_calmo', x: 360, y: 176, n: 2, flip: true }],
-      lines: [['duda', '847 CHAMADOS FECHADOS. NADA MAL PRA QUEM IA SAIR ÀS SEIS.'], ['kaua', 'EU AJUDEI!'], ['teo', 'FALTA UM. "IMPRESSORA NÃO IMPRIME". RESOLVIDO. FECHAR TICKET.']] },
+      lines: [['duda', '851 CHAMADOS FECHADOS. NADA MAL PRA QUEM IA SAIR ÀS SEIS.'], ['kaua', 'EU AJUDEI!'], ['teo', 'FALTA UM. "IMPRESSORA NÃO IMPRIME". RESOLVIDO. FECHAR TICKET.']] },
     { bg: 'escritorio', title: 'TICKET #000 FECHADO', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }], sfx: 'liberado',
       lines: [['teo', '...PAZ.']] },
     { bg: 'escritorio', title: 'TICKET #000 REABERTO PELO CLIENTE', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_dead', x: 180, y: 176, n: 2 }, { f: 'urg_r0', x: 380, y: 176, n: 2, flip: true, anim: 'urg_r', walk: -0.2 }], sfx: 'erro', shake: true,

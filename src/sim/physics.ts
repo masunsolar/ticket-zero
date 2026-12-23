@@ -13,6 +13,8 @@ export interface Body {
 
 export class Grid {
   readonly cells: Uint8Array;
+  /** Sobe a cada mudança: a cena sabe quando repintar o piso. */
+  version = 0;
   constructor(readonly cols: number, readonly rows: number) {
     this.cells = new Uint8Array(cols * rows);
   }
@@ -23,7 +25,7 @@ export class Grid {
     return this.cells[r * this.cols + c];
   }
   set(c: number, r: number, v: number): void {
-    if (c >= 0 && c < this.cols && r >= 0 && r < this.rows) this.cells[r * this.cols + c] = v;
+    if (c >= 0 && c < this.cols && r >= 0 && r < this.rows) { this.cells[r * this.cols + c] = v; this.version++; }
   }
   atPx(x: number, y: number): number {
     return this.at(Math.floor(x / TILE), Math.floor(y / TILE));

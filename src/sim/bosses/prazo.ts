@@ -30,7 +30,7 @@ export class Prazo extends Boss {
     const low = this.state === 'ontem' && this.t > 45;
     b.h = low ? 24 : 50; b.w = low ? 34 : 18;
   }
-  protected override onStage2(w: World): void { w.say('prazo', 'ANTECIPEI A ENTREGA. PRA SEMANA PASSADA.'); }
+  protected override onStage(w: World): void { w.say('prazo', 'ANTECIPEI A ENTREGA. PRA SEMANA PASSADA.'); }
 
   protected update(w: World): void {
     const s2 = this.stage === 2;

@@ -2,10 +2,12 @@ import Phaser from 'phaser';
 import { ensureTheme } from '../art/atlas';
 import { TILES } from '../art/scenery';
 import { audio } from '../audio/audio';
-import type { SongId } from '../audio/songs';
 import { LEVELS } from '../data/levels';
 import { input } from '../input/input';
 import { persist, save } from '../save';
+import type { Boss } from '../sim/bosses';
+import { Cliente, TASKS } from '../sim/bosses/cliente';
+import { BUG_WARN, BUGS } from '../sim/bugs';
 import { STEP_MS, TILE } from '../sim/const';
 import { BUFF_WARN, ENERGY, HANGOVER } from '../sim/energy';
 import { compile } from '../sim/level';
@@ -42,7 +44,9 @@ export class GameScene extends Phaser.Scene {
   private debug: DebugMenu | null = null;
   private map!: Phaser.Tilemaps.Tilemap;
   private layer!: Phaser.Tilemaps.TilemapLayer;
-  private bossTiles = false;
+  /** O que já está pintado no tilemap e a versão da grade de quando foi pintado. */
+  private painted = new Int8Array();
+  private version = -1;
 
   constructor() { super('jogo'); }
 
@@ -56,12 +60,12 @@ export class GameScene extends Phaser.Scene {
     this.buildTiles(data.theme);
     this.wp = new ScreenPainter(this, 900, 90);
     this.hud = new ScreenPainter(this, 160, 120, true);
-    this.acc = 0; this.intro = 130; this.pauseMenu = null; this.over = null; this.bossTiles = false;
+    this.acc = 0; this.intro = 130; this.pauseMenu = null; this.over = null;
     this.makeSigns();
     this.debug = import.meta.env.DEV ? new DebugMenu(this) : null;
-    if (d.level > save.reached) { save.reached = d.level; persist(); }
-    audio.warm(`fase${d.level + 1}` as SongId, d.level === 4 ? 'final' : 'chefe');
-    audio.play(`fase${d.level + 1}` as SongId);
+    if (!d.run.bosses && d.level > save.reached) { save.reached = d.level; persist(); }
+    audio.warm(data.song, data.bossSong);
+    audio.play(data.song);
     this.cameras.main.fadeIn(250);
     input.flush();
     input.usingMouse = false; // o clique que passou a cena não deve prender a mira no cursor
@@ -76,11 +80,13 @@ export class GameScene extends Phaser.Scene {
     this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: g.cols, height: g.rows });
     const set = this.map.addTilesetImage('t', `tiles_${theme}`, TILE, TILE)!;
     this.layer = this.map.createBlankLayer('chao', set) as Phaser.Tilemaps.TilemapLayer;
+    this.painted = new Int8Array(g.cols * g.rows).fill(-1);
     this.paintTiles();
   }
   /** Escolhe o desenho de cada bloco pelos vizinhos. */
   private paintTiles(): void {
     const g = this.world.grid;
+    this.version = g.version;
     for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
       const t = g.at(c, r);
       let i = -1;
@@ -91,6 +97,8 @@ export class GameScene extends Phaser.Scene {
         const open = r > 0 && !isSolid(g.at(c, r - 1));
         i = !open ? ((c * 7 + r * 13) % 5 === 0 ? TILES.body2 : TILES.body) : !isSolid(g.at(c - 1, r)) ? TILES.topL : !isSolid(g.at(c + 1, r)) ? TILES.topR : TILES.top;
       }
+      if (this.painted[r * g.cols + c] === i) continue; // repintar no meio da luta sai barato
+      this.painted[r * g.cols + c] = i;
       if (i >= 0) this.layer.putTileAt(i, c, r); else this.layer.removeTileAt(c, r);
     }
   }
@@ -129,9 +137,9 @@ export class GameScene extends Phaser.Scene {
       this.acc -= STEP_MS;
       this.wp.t++;
       if (this.intro > 0) this.intro--;
-      const pilot = GameScene.pilot, frozen = this.world.hitstop > 0;
-      this.world.step(this.world.players.map((_, i) => (pilot ? pilot(this.world, i) : input.read())));
-      if (!frozen) input.endStep(); // na micropausa de impacto o comando espera, não se perde
+      const pilot = GameScene.pilot;
+      const moved = this.world.step(this.world.players.map((_, i) => (pilot ? pilot(this.world, i) : input.read())));
+      if (moved) input.endStep(); // na micropausa de impacto o comando espera, não se perde
       if (this.afterStep()) return;
     }
   }
@@ -140,11 +148,10 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     for (const s of w.sounds) audio.sfx(s);
     w.sounds.length = 0;
-    audio.tempo(w.players[0].buff === 'monstro' ? 1.25 : 1);
-    if (w.state === 'boss') audio.play(this.data_.level === 4 ? 'final' : 'chefe');
+    audio.tempo(w.bugs.on('travado') ? 0.5 : w.players[0].buff === 'monstro' ? 1.25 : 1);
+    if (w.state === 'boss') audio.play(LEVELS[this.data_.level].bossSong);
     else if (w.state === 'clear' && w.clearT > 170) audio.play(null);
-    if (!this.bossTiles && (w.state === 'boss')) { this.bossTiles = true; this.paintTiles(); }
-    if (w.boss && this.data_.level === 4 && w.state === 'boss' && w.grid.at(w.boss.bx / TILE, 14) === T.BELT_L && this.layer.getTileAt(w.boss.bx / TILE, 14)?.index !== TILES.belt) this.paintTiles();
+    if (w.grid.version !== this.version) this.paintTiles();
     if (w.state === 'clear' && w.clearT > 230) {
       // Cair junto com o chefe conta como vitória: segue com uma vida.
       for (const p of w.run.players) if (p.lives <= 0) p.lives = 1;
@@ -274,12 +281,12 @@ export class GameScene extends Phaser.Scene {
     }
     // Textos ficam numa camada acima dos painéis: com um menu aberto, o resto sai da tela.
     const menu = this.pauseMenu || this.over || this.debug?.open;
-    if (w.radio && !menu) this.drawRadio(p);
-    if (!menu) this.drawBossBar(p);
+    if (w.radio && !menu && !w.players[0].flipped) this.drawRadio(p);
+    if (!menu) { this.drawBossBar(p); this.drawBug(p); }
     if (this.intro > 0 && w.checkpoint < 0 && !menu) {
       const a = Math.min(1, this.intro / 25), d = w.level.data;
       p.rect(0, 96, 480, 58, 0x181420, 0.85 * a);
-      p.text(`FASE ${this.data_.level + 1}`, 240, 106, 0xf0a050);
+      p.text(LEVELS[this.data_.level].tag, 240, 106, 0xf0a050);
       p.title(d.name, 240, 112, 2, 0xf4f4f0);
       p.text(d.subtitle, 240, 144, 0x9aa0ae);
     }
@@ -327,6 +334,24 @@ export class GameScene extends Phaser.Scene {
     p.left(NAMES[r.who], 146, y + 2, 0xf0a050);
     wrap(r.text, 44).reduce((left, l, i) => { if (left > 0) p.left(l.slice(0, left), 146, y + 13 + i * 11); return left - l.length - 1; }, shown);
   }
+  /** Aviso do bug impossível: o que vai acontecer, o que fazer e quanto falta. */
+  private drawBug(p: ScreenPainter): void {
+    const { kind, t } = this.world.bugs;
+    if (!kind) return;
+    const b = BUGS[kind], warn = t < 0;
+    p.rect(120, 72, 240, warn ? 34 : 16, warn && p.t % 16 < 8 ? 0x982838 : 0x181420, 0.88);
+    p.text(b.title, 240, 80, warn ? 0xffffff : 0xfff27a);
+    if (warn) p.text(b.hint, 240, 93, 0xfff27a);
+    p.rect(120, warn ? 103 : 86, 240 * (warn ? -t / BUG_WARN : 1 - t / b.steps), 2, warn ? 0xffffff : 0xf08a30);
+  }
+  private drawTask(p: ScreenPainter, b: Boss): void {
+    if (!(b instanceof Cliente) || !b.task) return;
+    const k = b.task;
+    p.rect(110, 226, 260, 17, 0x181420, 0.88);
+    p.text(`FAZ PRA MIM? ${TASKS[k.id]}`, 240, 233, 0xfff27a);
+    p.rect(110, 241, 260 * (1 - k.t / k.max), 2, k.t > k.max * 0.7 ? 0xff5050 : 0x50c070);
+    p.rect(110, 224, 260 * (k.done / k.goal), 2, 0xffffff);
+  }
   private drawBossBar(p: ScreenPainter): void {
     const w = this.world, b = w.boss;
     if (!b) return;
@@ -339,10 +364,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (w.state !== 'boss') return;
+    this.drawTask(p, b);
+    p.rect(120, 244, 240, 13, 0x181420, 0.7);
     p.text(b.name, 240, 250);
     p.rect(119, 257, 242, 8, 0x181420);
     p.rect(120, 258, 240, 6, 0x4a4460);
-    p.rect(120, 258, 240 * Math.max(0, b.hp / b.maxHp), 6, b.stage === 2 ? 0xff5050 : 0xf08a30);
-    p.rect(240, 258, 1, 6, 0x181420);
+    p.rect(120, 258, 240 * Math.max(0, b.hp / b.maxHp), 6, b.stage > 1 ? 0xff5050 : 0xf08a30);
+    for (let i = 1; i < b.stages; i++) p.rect(120 + (240 * i) / b.stages, 258, 1, 6, 0x181420);
   }
 }

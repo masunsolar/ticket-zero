@@ -23,7 +23,7 @@ export class Valdemar extends Boss {
   }
   private sync(): void { const b = this.boxes[0]; b.x = this.x; b.y = this.y; }
 
-  protected override onStage2(w: World): void { w.say('valdemar', 'AGORA APARECEU UMA MENSAGEM. EU FECHEI SEM LER!'); }
+  protected override onStage(w: World): void { w.say('valdemar', 'AGORA APARECEU UMA MENSAGEM. EU FECHEI SEM LER!'); }
 
   protected update(w: World): void {
     const p = w.near(this.x), dx = p.x - this.x, s2 = this.stage === 2;

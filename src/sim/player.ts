@@ -26,6 +26,8 @@ for (const a of Object.keys(AIMS) as AimId[]) {
   FRAMES[a] = {} as Record<LegId, string>;
   for (const l of LEGS) FRAMES[a][l] = `teo_${a}_${l}`;
 }
+/** De cabeça para baixo, a pose de mirar para cima é a de mirar para baixo virada. */
+const UPSIDE: Record<AimId, AimId> = { f: 'f', u: 'd', du: 'dd', dd: 'du', d: 'u', p: 'p' };
 /** Altura do ombro: centro da mira pelo mouse. */
 const SHOULDER = 17;
 
@@ -53,6 +55,8 @@ export class Player implements Body {
   hang = 0;
   /** As asas acabaram: desce planando até tocar o chão. */
   glide = false;
+  /** Gravidade ao contrário (bug dos clientes): anda no teto. Relido do mundo a cada passo. */
+  flipped = false;
   private carry: { x: number; y: number } | null = null;
   private coyote = 0;
   private jumpBuf = 0;
@@ -89,10 +93,11 @@ export class Player implements Body {
     this.stepBuff(w);
 
     const flying = this.buff === 'asas';
+    this.flipped = w.bugs.on('gravidade') && !flying;
     const lock = i.lock && (this.grounded || flying);
-    this.prone = this.grounded && i.y > 0 && i.x === 0 && !lock;
+    this.prone = this.grounded && i.y > 0 && i.x === 0 && !lock && !this.flipped;
     if (i.mouse) {
-      const dx = i.mx + w.cam.x - this.x, dy = i.my + w.cam.y - (this.y - SHOULDER), d = Math.hypot(dx, dy) || 1;
+      const dx = i.mx + w.cam.x - this.x, dy = i.my + w.cam.y - this.shoulder, d = Math.hypot(dx, dy) || 1;
       this.mdx = dx / d; this.mdy = dy / d;
       this.dir = dx < 0 ? -1 : 1;
     } else if (i.x !== 0) this.dir = i.x;
@@ -113,27 +118,29 @@ export class Player implements Body {
   }
 
   private jumpAndFall(w: World, i: Input, slow: number): void {
+    const up = this.flipped ? 1 : -1; // para onde o pulo empurra
     this.jumpBuf = i.jumpPressed ? FEEL.buffer : this.jumpBuf - 1;
     this.coyote = this.grounded ? FEEL.coyote : this.coyote - 1;
     if (this.dropT > 0) this.dropT--;
     if (this.jumpBuf > 0 && this.coyote > 0) {
-      const canDrop = this.grounded && i.y > 0 && (this.ride !== null || under(this, w.grid) === T.ONEWAY);
+      const canDrop = this.grounded && !this.flipped && i.y > 0 && (this.ride !== null || under(this, w.grid) === T.ONEWAY);
       this.jumpBuf = this.coyote = 0;
       this.ride = null;
       if (canDrop) {
         this.dropT = 10;
         this.vy = 1;
       } else {
-        this.vy = -FEEL.jump * (slow < 1 ? 0.85 : 1);
+        this.vy = up * FEEL.jump * (slow < 1 ? 0.85 : 1);
         this.jumping = true;
         w.sfx('pulo');
         w.dust(this.x, this.y);
       }
     }
-    if (this.jumping && !i.jump && this.vy < -FEEL.jumpCut) this.vy = -FEEL.jumpCut;
-    if (this.vy >= 0) this.jumping = false;
+    if (this.jumping && !i.jump && this.vy * up > FEEL.jumpCut) this.vy = up * FEEL.jumpCut;
+    if (this.vy * up <= 0) this.jumping = false;
 
-    this.physics(w);
+    if (this.flipped) this.physicsUp(w);
+    else this.physics(w);
   }
 
   // ---------------------------------------------------------------- energéticos
@@ -226,6 +233,19 @@ export class Player implements Body {
     if (this.y > w.grid.rows * TILE + 30) this.kill(w);
   }
 
+  /** Versão de cabeça para baixo: cai para cima e só o teto serve de chão. */
+  private physicsUp(w: World): void {
+    this.ride = null;
+    this.wall = 0;
+    moveX(this, this.vx, w.grid);
+    if (this.wall) this.vx = 0;
+    this.vy = Math.max(this.vy - FEEL.gravity, -FEEL.maxFall);
+    const rising = this.vy < 0;
+    moveY(this, this.vy, w.grid, true);
+    this.grounded = rising && this.vy === 0;
+    if (this.grounded) this.glide = false;
+  }
+
   private landOnSurface(w: World, feet: number): void {
     const was = this.ride;
     this.ride = null;
@@ -245,7 +265,7 @@ export class Player implements Body {
     // O tiro sai livre para o cursor; o desenho usa a mais próxima das 8 poses.
     if (i.mouse) return (['u', 'du', 'f', 'dd', 'd'] as const)[Math.round(Math.atan2(this.mdy, Math.abs(this.mdx)) / (Math.PI / 4)) + 2];
     if (i.y < 0) return i.x !== 0 ? 'du' : 'u';
-    if (i.y > 0) return i.x !== 0 ? 'dd' : this.grounded && !lock ? 'f' : 'd';
+    if (i.y > 0) return i.x !== 0 ? 'dd' : this.grounded && !lock && !this.flipped ? 'f' : 'd';
     return 'f';
   }
 
@@ -257,9 +277,11 @@ export class Player implements Body {
     h.h = this.prone ? 8 : 20;
   }
 
+  private get shoulder(): number { return this.flipped ? this.y - this.h + SHOULDER : this.y - SHOULDER; }
   private muzzle(i: Input): Shot {
-    if (i.mouse && !this.prone) return { x: this.x + this.mdx * 17, y: this.y - SHOULDER + this.mdy * 17, dx: this.mdx, dy: this.mdy };
+    if (i.mouse && !this.prone) return { x: this.x + this.mdx * 17, y: this.shoulder + this.mdy * 17, dx: this.mdx, dy: this.mdy };
     const a = AIMS[this.aim];
+    if (this.flipped) return { x: this.x + a.mx * this.dir, y: this.y - this.h - AIMS[UPSIDE[this.aim]].my, dx: a.dx * this.dir, dy: a.dy };
     return { x: this.x + a.mx * this.dir, y: this.y + a.my, dx: a.dx * this.dir, dy: a.dy };
   }
 
@@ -323,7 +345,8 @@ export class Player implements Body {
     this.special = null;
     this.buff = this.carry = null;
     this.buffT = this.hang = 0;
-    this.glide = false;
+    this.glide = this.flipped = false;
+    w.bugs.end(w);
     this.s.cafe = false;
     this.s.lives--;
     this.s.weapon = 'G';
@@ -354,15 +377,18 @@ export class Player implements Body {
     w.sfx('renasce');
   }
 
-  draw(p: Painter): void {
+  /** x e dir de fora servem aos clones do bug "Téo duplicado". */
+  draw(p: Painter, x = this.x, dir = this.dir): void {
     if (this.out) return;
     if (this.dead) { p.sprite('teo_dead', this.x, this.y - 12, this.dir < 0, false, 1, this.dead * 0.12 * -this.dir); return; }
-    if (this.airborne) p.sprite(p.t % 12 < 6 ? 'asa0' : 'asa1', this.x - this.dir * 3, this.y - 20, this.dir < 0);
+    if (this.airborne) p.sprite(p.t % 12 < 6 ? 'asa0' : 'asa1', x - dir * 3, this.y - 20, dir < 0);
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
     const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
-    p.foot(FRAMES[this.aim][leg], this.x, this.y, this.dir < 0);
+    // Meia-volta mais espelho = de ponta-cabeça.
+    if (this.flipped) p.sprite(FRAMES[UPSIDE[this.aim]][leg], x, this.y - this.h + 22, dir > 0, false, 1, Math.PI);
+    else p.foot(FRAMES[this.aim][leg], x, this.y, dir < 0);
     // Uma xícara flutuando para cada toque extra (o do Estagiário e o do power-up).
     const cups = this.hits - 1 + (this.s.cafe ? 1 : 0);
-    for (let k = 0; k < cups; k++) p.sprite('ui_cafe', this.x - this.dir * (12 + k * 11), this.y - 34 + Math.sin(p.t * 0.1 + k) * 2);
+    for (let k = 0; k < cups; k++) p.sprite('ui_cafe', x - dir * (12 + k * 11), this.y - 34 + Math.sin(p.t * 0.1 + k) * 2);
   }
 }

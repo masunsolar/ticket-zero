@@ -11,7 +11,7 @@ export const fase5: LevelData = {
       foes: [['matricial', 29, 14], ['urgente', 9, 14]],
       decor: [['d_cartucho', 3, 14], ['d_rolo', 8, 10], ['d_cartucho2', 27, 14]],
       signs: [[10, 5, 'FOLHA PISCANDO\nVAI SER RECOLHIDA']],
-      radio: [[5, 'mae', 'ERRO 0x001: TÉCNICO NÃO AUTORIZADO NA BANDEJA.'], [8, 'duda', 'EDUCADA ELA. CORRE, TÉO.']],
+      radio: [[5, 'mae', 'ERRO 0X001: TÉCNICO NÃO AUTORIZADO NA BANDEJA.'], [8, 'duda', 'EDUCADA ELA. CORRE, TÉO.']],
     },
     { // cabeçote
       size: 34,

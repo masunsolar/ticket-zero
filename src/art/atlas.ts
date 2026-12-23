@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { ThemeId } from '../sim/level';
 import { addBosses } from './bosses';
+import { addClients } from './clientes';
 import { CELL, CHARS, fontPix } from './font';
 import { addObjects } from './objects';
 import { addPeople, addPortraits } from './people';
@@ -23,7 +24,7 @@ function toCanvas(p: Pix): HTMLCanvasElement {
  */
 export function buildAtlas(textures: Phaser.Textures.TextureManager): void {
   const all: Sprites = new Map();
-  addPeople(all); addObjects(all); addBosses(all); addPortraits(all);
+  addPeople(all); addObjects(all); addBosses(all); addPortraits(all); addClients(all);
   all.set('belt0', beltFrame(0)); all.set('belt1', beltFrame(1));
   const list = [...all].sort((a, b) => b[1].h - a[1].h);
   // Empacotamento por prateleiras: do mais alto para o mais baixo.
