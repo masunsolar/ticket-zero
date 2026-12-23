@@ -1,0 +1,185 @@
+/**
+ * Verificações que só fazem sentido no navegador: menus, Konami (teclado e gamepad), remapeamento,
+ * continues, velocidade em vários Hz, custo por quadro e vazamentos.
+ * Uso: npm run dev, e em outro terminal: node tests/navegador.mjs
+ */
+import { jump, open } from './lib.mjs';
+
+let bad = 0;
+const check = (name, ok, extra = '') => { console.log(ok ? 'ok   ' : 'FALHA', name, extra); if (!ok) bad++; };
+const active = p => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).join());
+const keys = async (p, ...ks) => { for (const k of ks) { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(50); } };
+const world = (p, f) => p.evaluate(`(${f})(window.__game.scene.getScene('jogo').world, window.__game.scene.getScene('jogo'))`);
+
+async function menus() {
+  const { browser, page, errors } = await open();
+  const shot = n => page.screenshot({ path: `shots/${n}.png` });
+  await keys(page, 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA');
+  await shot('m_konami');
+  await keys(page, 'Enter'); await shot('m_dificuldade');
+  await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(300); // SEXTA
+  await keys(page, 'Escape'); await page.waitForTimeout(500);
+  const r = await world(page, w => ({ l: w.run.players[0].lives, d: w.run.diff.id }));
+  check('Konami dá 30 vidas; dificuldade Sexta', r.l === 30 && r.d === 'sexta', JSON.stringify(r));
+  await keys(page, 'Escape'); await page.waitForTimeout(200); await shot('m_pausa');
+  const t0 = await world(page, w => w.tick); await page.waitForTimeout(300);
+  check('pausa congela a simulação', t0 === await world(page, w => w.tick));
+  await keys(page, 'ArrowDown', 'ArrowLeft', 'ArrowLeft');
+  check('volume salvo', await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero')).music) === 4);
+  await keys(page, 'Escape'); await page.waitForTimeout(200);
+  check('despausa', t0 !== await world(page, w => w.tick));
+  // Perde tudo e usa os continues até acabar.
+  for (let c = 1; c >= 0; c--) {
+    await world(page, w => { w.checkpoint = 0; w.run.score = 999; w.players[0].s.lives = 1; w.players[0].kill(w); });
+    await page.waitForTimeout(2300);
+    if (c) await shot('m_continue');
+    await keys(page, 'Enter'); await page.waitForTimeout(400);
+    if (c) { const s = await world(page, w => ({ cp: w.checkpoint, l: w.run.players[0].lives, sc: w.run.score, st: w.state, c: w.run.continues })); check('continue volta do checkpoint', s.cp === 0 && s.l === 30 && s.sc === 0 && s.st === 'play' && s.c === 0, JSON.stringify(s)); }
+  }
+  check('sem continues, volta ao título', await active(page) === 'titulo');
+  await keys(page, 'ArrowDown', 'ArrowDown', 'Enter'); await page.waitForTimeout(300); await shot('m_opcoes');
+  await keys(page, 'Escape'); await page.waitForTimeout(200);
+  await keys(page, 'ArrowUp', 'Enter'); await page.waitForTimeout(300);
+  await keys(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter'); await shot('m_controles');
+  await keys(page, 'KeyK'); await keys(page, 'Escape'); await page.waitForTimeout(200);
+  await jump(page, 0); await page.waitForTimeout(400);
+  await keys(page, 'KeyK');
+  check('pulo remapeado para K', await world(page, w => w.players[0].vy < -1 || !w.players[0].grounded));
+  await page.waitForTimeout(700);
+  await keys(page, 'F2'); await page.waitForTimeout(100); await shot('m_debug');
+  await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(500);
+  check('debug: vai ao chefe', await world(page, w => w.checkpoint === w.level.checkpoints.length - 1));
+  check('menus sem erro no console', !errors.length, errors.join('|')); await browser.close();
+}
+
+async function gamepad() {
+  const { browser, page, errors } = await open();
+  await page.evaluate(() => {
+    const pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    window.__pad = pad; navigator.getGamepads = () => [pad, null, null, null];
+  });
+  const btn = async i => { await page.evaluate(i => { window.__pad.buttons[i].pressed = true; }, i); await page.waitForTimeout(50); await page.evaluate(i => { window.__pad.buttons[i].pressed = false; }, i); await page.waitForTimeout(50); };
+  for (const b of [12, 12, 13, 13, 14, 15, 14, 15, 1, 0]) await btn(b);
+  await btn(0); await btn(0); await page.waitForTimeout(300);
+  check('gamepad: Konami e menu', await active(page) === 'cena', await active(page));
+  await btn(9); await page.waitForTimeout(500);
+  check('gamepad: Konami valeu', await world(page, w => w.run.players[0].lives) === 30);
+  await page.evaluate(() => { window.__pad.axes[0] = 1; }); await page.waitForTimeout(600);
+  check('gamepad: analógico anda', await world(page, w => w.players[0].vx) > 1);
+  check('gamepad sem erro no console', !errors.length, errors.join('|')); await browser.close();
+}
+
+async function velocidade() {
+  const { browser, page } = await open();
+  const xs = [];
+  for (const hz of [30, 60, 75, 120, 144]) {
+    await jump(page, 0, { god: true }); await page.waitForTimeout(150);
+    xs.push(await page.evaluate(hz => {
+      const g = window.__game, s = g.scene.getScene('jogo');
+      g.loop.sleep();
+      window.__GameScene.pilot = () => ({ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false });
+      s.world.players[0].place(s.world.level.start.x, s.world.level.start.y); s.acc = 0;
+      const t = s.world.tick;
+      for (let i = 0; i < hz * 1.5; i++) s.update(0, 1000 / hz);
+      const r = [s.world.tick - t, Math.round(s.world.players[0].x)];
+      window.__GameScene.pilot = null; g.loop.wake();
+      return r;
+    }, hz));
+  }
+  check('mesma velocidade em 30/60/75/120/144 Hz', xs.every(a => Math.abs(a[0] - 90) <= 1 && Math.abs(a[1] - xs[1][1]) <= 2), JSON.stringify(xs));
+  await browser.close();
+}
+
+async function custo() {
+  const { browser, page, errors } = await open();
+  await jump(page, 4, { god: true, checkpoint: 2 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(async () => {
+    const g = window.__game, s = g.scene.getScene('jogo'), w = s.world, ms = [], gaps = [];
+    let a0 = 0;
+    g.events.on('prestep', () => { a0 = performance.now(); });
+    g.events.on('postrender', () => { ms.push(performance.now() - a0); }); // simulação + desenho
+    let last = performance.now(), peak = 0;
+    await new Promise(done => {
+      const end = last + 8000;
+      const f = () => {
+        const n = performance.now(); gaps.push(n - last); last = n;
+        if (w.enemies.count() < 25) w.spawn('urgente', w.cam.x + 40 + Math.random() * 400, 200);
+        for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; w.foeShot('tinta', w.cam.x + 240, 90, Math.cos(a) * 1.5, Math.sin(a) * 1.5); w.playerShot(0, 'tecla', w.cam.x + 20, 60 + Math.random() * 100, 5, 0); }
+        w.burst(w.cam.x + Math.random() * 480, 150, 'papel', 6, 4);
+        peak = Math.max(peak, w.liveObjects());
+        n < end ? requestAnimationFrame(f) : done();
+      };
+      requestAnimationFrame(f);
+    });
+    ms.sort((a, b) => a - b); gaps.sort((a, b) => a - b);
+    const q = (a, p) => +a[Math.floor(a.length * p)].toFixed(2);
+    return { peak, quadros: gaps.length, fps: +(gaps.length / 8).toFixed(1), cpuMed: q(ms, 0.5), cpuP99: q(ms, 0.99), gapP99: q(gaps, 0.99) };
+  });
+  await page.screenshot({ path: 'shots/m_cheia.png' });
+  check('cena cheia: CPU p99 por quadro abaixo de 8 ms', r.cpuP99 < 8, JSON.stringify(r));
+  check('cena cheia sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
+async function vazamento() {
+  const { browser, page, errors } = await open();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const measure = async () => {
+    for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+    const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
+    const own = await page.evaluate(() => { const g = window.__game, n = e => e.eventNames().reduce((s, k) => s + e.listenerCount(k), 0); return { ouvintes: n(g.events) + n(g.scale) + g.scene.scenes.reduce((s, c) => s + n(c.events), 0), texturas: Object.keys(g.textures.list).length }; });
+    return { mb: +(m.JSHeapUsedSize / 1e6).toFixed(1), dom: m.JSEventListeners, ...own };
+  };
+  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 5); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
+  await cycle(10); const a = await measure();
+  await cycle(60); const b = await measure();
+  check('60 reinícios não acumulam memória nem ouvintes', b.mb - a.mb < 4 && b.dom <= a.dom && b.ouvintes <= a.ouvintes && b.texturas === a.texturas, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
+  check('reinícios sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
+async function coop() {
+  const { browser, page, errors } = await open();
+  await keys(page, 'ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await page.waitForTimeout(300);
+  await keys(page, 'Escape'); await page.waitForTimeout(400);
+  const x0 = await world(page, w => w.players.map(p => p.x));
+  await page.keyboard.down('ArrowRight'); await page.keyboard.down('KeyD'); await page.keyboard.down('KeyF'); await page.waitForTimeout(1000);
+  await page.screenshot({ path: 'shots/x_coop.png' });
+  const x1 = await world(page, w => w.players.map(p => p.x));
+  check('co-op: os dois andam, cada um com seu teclado', x1.length === 2 && x1[0] > x0[0] + 60 && x1[1] > x0[1] + 60, JSON.stringify([x0, x1]));
+  for (const k of ['ArrowRight', 'KeyD', 'KeyF']) await page.keyboard.up(k);
+  await world(page, w => { w.players[1].s.lives = 1; w.players[1].invuln = 0; w.players[1].kill(w); }); await page.waitForTimeout(1700);
+  check('co-op: um cai e o outro segue', await world(page, w => w.players[1].out && w.state === 'play'));
+  await world(page, w => { w.players[0].s.lives = 1; w.players[0].kill(w); }); await page.waitForTimeout(2300);
+  await keys(page, 'Enter'); await page.waitForTimeout(400);
+  check('co-op: continue traz os dois', await world(page, w => w.state === 'play' && w.players.every(p => p.alive && p.s.lives === 3)));
+  check('co-op sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
+async function toque() {
+  const { browser, page, errors } = await open(undefined, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const cdp = await page.context().newCDPSession(page);
+  await page.touchscreen.tap(300, 100); await page.waitForTimeout(150);
+  await page.screenshot({ path: 'shots/x_toque1.png' });
+  const mid = async s => { const b = await page.locator(`#touch ${s}`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; };
+  const jumpB = await mid('.jump'), pad = await mid('.dir'), pauseB = await mid('.pause');
+  for (let i = 0; i < 2; i++) { await page.touchscreen.tap(jumpB.x, jumpB.y); await page.waitForTimeout(150); }
+  await page.waitForTimeout(300);
+  await page.touchscreen.tap(pauseB.x, pauseB.y); await page.waitForTimeout(500);
+  check('toque: menus e pular cena', await active(page) === 'jogo', await active(page));
+  const x0 = await world(page, w => w.players[0].x);
+  const A = { x: pad.x + pad.w * 0.35, y: pad.y, id: 1 }, B = { x: jumpB.x, y: jumpB.y, id: 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [A] }); await page.waitForTimeout(400);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [A, B] }); await page.waitForTimeout(120);
+  const s = await world(page, w => ({ x: w.players[0].x, g: w.players[0].grounded }));
+  await page.screenshot({ path: 'shots/x_toque2.png' });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(500);
+  check('toque: anda e pula ao mesmo tempo', s.x > x0 + 20 && !s.g, JSON.stringify([x0, s]));
+  check('toque: soltar para o Téo', Math.abs(await world(page, w => w.players[0].vx)) < 0.01);
+  check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
+const all = { coop, toque,  menus, gamepad, velocidade, custo, vazamento };
+const pick = process.argv.slice(2);
+for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
+process.exitCode = bad ? 1 : 0;

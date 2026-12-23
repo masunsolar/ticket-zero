@@ -34,7 +34,8 @@ export class GameScene extends Phaser.Scene {
   private pauseMenu: Menu | null = null;
   private over: { menu: Menu; t: number } | null = null;
   private signs: { x: number; y: number; w: number; lines: string[] }[] = [];
-  private pads = false;
+  /** Rótulo de controle em uso: se mudar, as placas da fase são refeitas. */
+  private shown = '';
   private showDebug = false;
   private debug: DebugMenu | null = null;
   private map!: Phaser.Tilemaps.Tilemap;
@@ -91,7 +92,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
   private makeSigns(): void {
-    this.pads = input.usingPad;
+    this.shown = input.label('jump');
     this.signs = this.world.level.signs.map(s => {
       const lines = input.fill(s.text).split('\n');
       return { x: s.x, y: s.y, lines, w: Math.max(...lines.map(l => l.length)) * 6 + 12 };
@@ -102,7 +103,7 @@ export class GameScene extends Phaser.Scene {
     input.poll();
     if (input.hit('F3')) this.showDebug = !this.showDebug;
     if (this.debug && input.hit('F2')) this.debug.toggle();
-    if (this.pads !== input.usingPad) this.makeSigns();
+    if (this.shown !== input.label('jump')) this.makeSigns();
 
     if (this.debug?.open) this.debug.menu.step(input.menu());
     else if (this.pauseMenu) this.stepPause();
@@ -250,7 +251,7 @@ export class GameScene extends Phaser.Scene {
       const x = i ? 372 : 4;
       if (i) p.sprite('ui_vida', x + 6, 8, false, false, s.lives ? 1 : 0.4); else p.sprite('ui_vida', x + 6, 8);
       p.left(`X${s.lives}`, x + 14, 2, s.lives > 1 ? 0xf4f4f0 : 0xff7070);
-      p.left(r.players.length > 1 ? s.weapon : WEAPONS[s.weapon].name, x + 36, 2, 0xfff27a);
+      p.left(r.players.length > 1 ? `${i ? 'DUDA' : 'TÉO'}: ${s.weapon}` : WEAPONS[s.weapon].name, x + 36, 2, 0xfff27a);
     });
     p.text(String(r.score).padStart(7, '0'), 240, 7);
     if (r.players.length === 1) p.left(`REC ${Math.max(save.hiscore, r.score)}`, 400, 2, 0x9aa0ae);
@@ -259,14 +260,16 @@ export class GameScene extends Phaser.Scene {
       p.sprite('p_relogio', 300, 9);
       p.left(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 312, 2, hot && p.t % 30 < 15 ? 0xff5050 : 0xf4f4f0);
     }
-    if (w.arena) {
+    if (w.arena && !this.pauseMenu && !this.over) {
       p.panel(180, 24, 120, 26, 0x181420);
       p.text('ATENDA A FILA', 240, 32, 0xff7070);
       p.text(`SENHAS: ${w.arena.left}`, 240, 43, 0xfff27a);
     }
-    if (w.radio) this.drawRadio(p);
-    this.drawBossBar(p);
-    if (this.intro > 0 && w.checkpoint < 0) {
+    // Textos ficam numa camada acima dos painéis: com um menu aberto, o resto sai da tela.
+    const menu = this.pauseMenu || this.over || this.debug?.open;
+    if (w.radio && !menu) this.drawRadio(p);
+    if (!menu) this.drawBossBar(p);
+    if (this.intro > 0 && w.checkpoint < 0 && !menu) {
       const a = Math.min(1, this.intro / 25), d = w.level.data;
       p.rect(0, 96, 480, 58, 0x181420, 0.85 * a);
       p.text(`FASE ${this.data_.level + 1}`, 240, 106, 0xf0a050);

@@ -62,7 +62,7 @@ export class CutsceneScene extends UiScene {
     p.left(NAMES[who], 78, 191, 0xf0a050);
     wrap(text, 62).reduce((left, l, i) => { if (left > 0) p.left(l.slice(0, left), 78, 206 + i * 13); return left - l.length - 1; }, Math.floor(this.chars));
     const done = this.chars >= text.length;
-    if (done && p.t % 40 < 25) p.text('▼'.replace('▼', '↓'), 458, 238, 0xfff27a);
+    if (done && p.t % 40 < 25) p.text('↓', 458, 238, 0xfff27a);
     p.text(`${input.label('jump')} AVANÇA   ${input.label('pause')} PULA A CENA`, 240, 260, 0x9aa0ae);
 
     const m = input.menu();
@@ -121,7 +121,7 @@ export class CreditsScene extends UiScene {
     p.foot(`teo_f_r${Math.floor(p.t / 6) % 8}`, 45, 250);
     p.foot(`duda_f_r${Math.floor(p.t / 6 + 3) % 8}`, 435, 250);
     if (this.y <= end) {
-      p.text('ENTER VOLTA AO TÍTULO', 240, 258, p.t % 40 < 25 ? 0xffffff : 0x9aa0ae);
+      p.text(`${input.label('jump')} VOLTA AO TÍTULO`, 240, 258, p.t % 40 < 25 ? 0xffffff : 0x9aa0ae);
       if (m.ok || m.back) this.scene.start('titulo');
     } else if (m.back) this.scene.start('titulo');
   }

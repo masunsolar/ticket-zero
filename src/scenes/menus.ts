@@ -96,7 +96,7 @@ export class TitleScene extends UiScene {
     if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS! O RH NÃO PODE SABER.', 240, 214, 0xfff27a); }
     else if (this.konami) p.text('♥ X 30', 240, 214, 0xe04848);
     p.text(`RECORDE ${save.hiscore}`, 240, 12, 0xd8dce8);
-    if (!this.menu.items[this.menu.at].hint) p.text('SETAS ESCOLHEM  ENTER CONFIRMA', 240, 256, 0x9aa0ae);
+    if (!this.menu.items[this.menu.at].hint) p.text(`SETAS ESCOLHEM  ${input.label('jump')} CONFIRMA`, 240, 256, 0x9aa0ae);
     this.menu.step(m);
   }
 }
@@ -157,7 +157,7 @@ export class ControlsScene extends UiScene {
       if (this.row === ACTIONS.length + i) p.rect(180, y - 7, 120, 13, 0xe04848);
       p.text(s, 240, y);
     });
-    p.text(this.waiting ? 'ESC CANCELA' : 'ENTER TROCA  ESC VOLTA', 240, 256, 0xfff27a);
+    p.text(this.waiting ? 'ESC CANCELA' : `${input.label('jump')} TROCA  ${input.label('pause')} VOLTA`, 240, 256, 0xfff27a);
     if (this.waiting) { this.waiting -= n; if (this.waiting <= 0) { this.waiting = 0; input.capture = null; } input.flush(); return; }
     const m = input.menu();
     if (m.back) { this.scene.start('titulo'); return; }

@@ -4,6 +4,7 @@ import { VIEW_H, VIEW_W } from './sim/const';
 import { GameScene } from './scenes/game';
 import { ControlsScene, OptionsScene, TitleScene } from './scenes/menus';
 import { CreditsScene, CutsceneScene } from './scenes/story';
+import { setupTouch } from './ui/touch';
 
 class Boot extends Phaser.Scene {
   constructor() { super('boot'); }
@@ -36,6 +37,7 @@ const game = new Phaser.Game({
   scale: { parent: 'game', mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.CENTER_BOTH, width: VIEW_W, height: VIEW_H, zoom: zoom() },
   scene: [Boot, TitleScene, OptionsScene, ControlsScene, CutsceneScene, GameScene, CreditsScene],
 });
+setupTouch();
 window.addEventListener('resize', () => game.scale.setZoom(zoom()));
 
 if (import.meta.env.DEV) Object.assign(window, { __game: game, __GameScene: GameScene });

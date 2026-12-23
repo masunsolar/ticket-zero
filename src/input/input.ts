@@ -11,7 +11,8 @@ const KEYS: [Record<Action, string>, Record<Action, string>] = [
   { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'KeyG', fire: 'KeyF', lock: 'KeyH', pause: 'KeyP' },
 ];
 const PAD: Record<Action, number> = { left: 14, right: 15, up: 12, down: 13, jump: 0, fire: 2, lock: 5, pause: 9 };
-const RAW: Record<string, string> = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyB: 'B', KeyA: 'A' };
+const RAW: Record<string, string> = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyB: 'B', KeyA: 'A',
+  'T:up': 'U', 'T:down': 'D', 'T:left': 'L', 'T:right': 'R', 'T:fire': 'B', 'T:jump': 'A' };
 const RAW_PAD: Record<number, string> = { 12: 'U', 13: 'D', 14: 'L', 15: 'R', 1: 'B', 0: 'A' };
 const LABELS: Record<string, string> = {
   ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'ESPAÇO', Escape: 'ESC', Enter: 'ENTER',
@@ -26,6 +27,7 @@ export const padLabel = (b: number): string => PAD_LABELS[b] ?? `BOTÃO ${b}`;
 const complete = (m: Partial<Record<Action, unknown>> | null | undefined, type: 'string' | 'number'): boolean =>
   !!m && ACTIONS.every(a => typeof m[a] === type);
 
+const TOUCH_LABELS: Record<Action, string> = { left: '←', right: '→', up: '↑', down: '↓', jump: 'A', fire: 'B', lock: 'MIRA', pause: 'II' };
 /**
  * Entrada única para o jogo inteiro: os ouvintes são registrados uma vez e nunca por cena,
  * então reiniciar fases não acumula listeners.
@@ -36,6 +38,7 @@ class InputManager {
   keys = save.keys?.every(k => complete(k, 'string')) ? save.keys : structuredClone(KEYS);
   pad = complete(save.pad, 'number') ? save.pad! : { ...PAD };
   usingPad = false;
+  usingTouch = false;
   /** Teclas brutas em ordem, para o código Konami. */
   readonly raw: string[] = [];
   /** Recebe a próxima tecla ou botão na tela de remapeamento. */
@@ -49,7 +52,7 @@ class InputManager {
       if (e.ctrlKey || e.metaKey) return;
       if (/^(Arrow|Space|Tab|Enter|F[23]$)/.test(e.code)) e.preventDefault();
       if (e.repeat) return;
-      this.usingPad = false;
+      this.usingPad = this.usingTouch = false;
       this.press(e.code);
     });
     window.addEventListener('keyup', e => this.down.delete(e.code));
@@ -88,7 +91,7 @@ class InputManager {
     const code = `P${n}:${i}`;
     if (!on) { this.down.delete(code); return; }
     if (this.down.has(code)) return;
-    this.usingPad = true;
+    this.usingPad = true; this.usingTouch = false;
     if (this.capture) { const c = this.capture; this.capture = null; this.down.add(code); c(null, i); return; }
     this.down.add(code);
     this.latch.add(code);
@@ -128,7 +131,7 @@ class InputManager {
       x: (p('right') || l.has('ArrowRight') ? 1 : 0) - (p('left') || l.has('ArrowLeft') ? 1 : 0),
       y: (p('down') || l.has('ArrowDown') ? 1 : 0) - (p('up') || l.has('ArrowUp') ? 1 : 0),
       ok: l.has('Enter') || l.has('Space') || p('jump') || p('fire'),
-      back: l.has('Escape') || l.has('Backspace') || l.has('P0:1') || l.has('T:pause'),
+      back: p('pause') || l.has('Escape') || l.has('Backspace') || l.has('P0:1') || l.has('T:pause'),
       any: l.size > 0,
     };
     l.clear();
@@ -137,12 +140,12 @@ class InputManager {
   hit(code: string): boolean { return this.latch.delete(code); }
   flush(): void { this.latch.clear(); this.raw.length = 0; }
 
-  label(a: Action): string { return this.usingPad ? padLabel(this.pad[a]) : keyLabel(this.keys[0][a]); }
+  label(a: Action): string { return this.usingTouch ? TOUCH_LABELS[a] : this.usingPad ? padLabel(this.pad[a]) : keyLabel(this.keys[0][a]); }
   /** Troca {pulo}, {tiro}... pelos controles atuais. */
   fill(s: string): string {
     const l = (a: Action): string => this.label(a);
     return s.replace('{pulo}', l('jump')).replace('{tiro}', l('fire')).replace('{mira}', l('lock'))
-      .replace('{mover}', this.usingPad ? 'DIRECIONAL' : `${l('left')}${l('right')}${l('up')}${l('down')}`);
+      .replace('{mover}', this.usingPad || this.usingTouch ? 'DIRECIONAL' : `${l('left')}${l('right')}${l('up')}${l('down')}`);
   }
 
   /** Grava a nova tecla; se já era de outra ação do mesmo jogador, as duas trocam de lugar. */
