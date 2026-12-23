@@ -1,0 +1,252 @@
+import { FEEL, TILE, VIEW_H, VIEW_W } from './const';
+import { isSolid, moveX, moveY, T, under, type Body } from './physics';
+import type { Input, Painter, Run } from './types';
+import { WEAPONS } from './weapons';
+import type { World } from './world';
+import type { Surface } from './props';
+
+const D = Math.SQRT1_2;
+/** Ponta da arma e direção por mira: índice = y da mira (cima, frente, baixo) e se há x. */
+export const AIMS = {
+  f: { mx: 17, my: -17, dx: 1, dy: 0 },
+  u: { mx: 3, my: -40, dx: 0, dy: -1 },
+  du: { mx: 14, my: -30, dx: D, dy: -D },
+  dd: { mx: 14, my: -7, dx: D, dy: D },
+  d: { mx: 3, my: -2, dx: 0, dy: 1 },
+  p: { mx: 21, my: -7, dx: 1, dy: 0 },
+} as const;
+export type AimId = keyof typeof AIMS;
+export const LEGS = ['stand', 'r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'jump'] as const;
+export type LegId = (typeof LEGS)[number];
+
+// Nomes prontos para não montar strings a cada frame.
+const FRAMES = [0, 1].map(i => {
+  const who = i === 0 ? 'teo' : 'duda';
+  const m = {} as Record<AimId, Record<LegId, string>>;
+  for (const a of Object.keys(AIMS) as AimId[]) {
+    m[a] = {} as Record<LegId, string>;
+    for (const l of LEGS) m[a][l] = `${who}_${a}_${l}`;
+  }
+  return { m, dead: `${who}_dead` };
+});
+
+export class Player implements Body {
+  x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0;
+  w = 10; h = 26;
+  grounded = false; wall = 0;
+  dir = 1;
+  aim: AimId = 'f';
+  prone = false;
+  dead = 0;
+  /** Sem vidas: não volta até usar um continue. */
+  out = false;
+  invuln = 0;
+  hits = 1;
+  /** Quantos clientes "só uma perguntinha" estão pendurados. */
+  clingers = 0;
+  safeX = 0; safeY = 0;
+  ride: Surface | null = null;
+  readonly hurt = { x: 0, y: 0, w: 8, h: 20 };
+  private coyote = 0;
+  private jumpBuf = 0;
+  private jumping = false;
+  private dropT = 0;
+  private cool = 0;
+  private walk = 0;
+
+  constructor(readonly index: number, readonly s: Run['players'][number], private maxHits: number) {
+    this.hits = maxHits;
+  }
+
+  get alive(): boolean { return !this.dead && !this.out; }
+
+  place(x: number, y: number): void {
+    this.x = this.px = this.safeX = x;
+    this.y = this.py = this.safeY = y;
+    this.vx = this.vy = 0;
+  }
+
+  step(w: World, i: Input): void {
+    if (this.out) return;
+    if (this.dead) { this.stepDead(w); return; }
+    if (this.invuln > 0) this.invuln--;
+
+    const lock = i.lock && this.grounded;
+    this.prone = this.grounded && i.y > 0 && i.x === 0 && !lock;
+    if (i.x !== 0) this.dir = i.x;
+
+    const slow = this.clingers > 0 ? 0.45 : 1;
+    const want = lock || this.prone ? 0 : i.x * FEEL.run * slow;
+    const acc = this.grounded ? FEEL.accel : FEEL.airAccel;
+    this.vx += Math.max(-acc, Math.min(acc, want - this.vx));
+
+    this.jumpBuf = i.jumpPressed ? FEEL.buffer : this.jumpBuf - 1;
+    this.coyote = this.grounded ? FEEL.coyote : this.coyote - 1;
+    if (this.dropT > 0) this.dropT--;
+    if (this.jumpBuf > 0 && this.coyote > 0) {
+      const canDrop = this.grounded && i.y > 0 && (this.ride !== null || under(this, w.grid) === T.ONEWAY);
+      this.jumpBuf = this.coyote = 0;
+      this.ride = null;
+      if (canDrop) {
+        this.dropT = 10;
+        this.vy = 1;
+      } else {
+        this.vy = -FEEL.jump * (slow < 1 ? 0.85 : 1);
+        this.jumping = true;
+        w.sfx('pulo');
+        w.dust(this.x, this.y);
+      }
+    }
+    if (this.jumping && !i.jump && this.vy < -FEEL.jumpCut) this.vy = -FEEL.jumpCut;
+    if (this.vy >= 0) this.jumping = false;
+
+    this.physics(w);
+    this.aim = this.pickAim(i, lock);
+    this.setHurt();
+    this.shoot(w, i);
+    this.walk = this.grounded && Math.abs(this.vx) > 0.3 ? this.walk + Math.abs(this.vx) * 0.13 : 0;
+  }
+
+  /** Movimento e colisão. Separado do resto para a busca de caminhos dos testes usar a mesma física. */
+  private physics(w: World): void {
+    const wasGrounded = this.grounded;
+    const fall = this.vy;
+    if (this.ride) {
+      moveX(this, this.ride.dx, w.grid);
+      this.y += this.ride.dy;
+    }
+    if (this.grounded) {
+      const t = under(this, w.grid);
+      if (t === T.BELT_R) moveX(this, w.belt, w.grid);
+      else if (t === T.BELT_L) moveX(this, -w.belt, w.grid);
+    }
+    this.wall = 0;
+    this.grounded = false;
+    this.vx += w.windX(this);
+    moveX(this, this.vx, w.grid);
+    if (this.wall) this.vx = 0;
+
+    const lift = w.windY(this);
+    this.vy = Math.min(this.vy + FEEL.gravity + lift, FEEL.maxFall);
+    if (lift < 0) this.vy = Math.max(this.vy, -3.2);
+    const feet = this.y;
+    moveY(this, this.vy, w.grid, this.dropT > 0);
+    this.landOnSurface(w, feet);
+    if (this.grounded && !wasGrounded && fall > 3) { w.dust(this.x, this.y); w.sfx('passo'); }
+
+    // Só é "chão seguro" (onde renasce) o bloco fixo com apoio dos dois lados.
+    if (this.grounded && !this.ride) {
+      const r = Math.floor((this.y + 1) / TILE);
+      const l = w.grid.at(Math.floor((this.x - 8) / TILE), r), rr = w.grid.at(Math.floor((this.x + 8) / TILE), r);
+      if ((isSolid(l) || l === T.ONEWAY) && (isSolid(rr) || rr === T.ONEWAY)) { this.safeX = this.x; this.safeY = this.y; }
+    }
+    if (w.grid.atPx(this.x, this.y - 2) === T.SPIKE) w.hurtPlayer(this);
+    if (this.y > w.grid.rows * TILE + 30) this.kill(w);
+  }
+
+  private landOnSurface(w: World, feet: number): void {
+    const was = this.ride;
+    this.ride = null;
+    if (this.vy < 0 || this.dropT > 0) return;
+    for (const s of w.surfaces) {
+      if (!s.on || this.x + 5 < s.x || this.x - 5 > s.x + s.w) continue;
+      // Compara com a posição anterior da plataforma: vale também quando ela sobe ao encontro do pé.
+      if (feet <= s.y - s.dy + 2 + (was === s ? 3 : 0) && this.y >= s.y - 1) {
+        this.y = s.y; this.vy = 0; this.grounded = true; this.ride = s;
+        return;
+      }
+    }
+  }
+
+  private pickAim(i: Input, lock: boolean): AimId {
+    if (this.prone) return 'p';
+    if (i.y < 0) return i.x !== 0 ? 'du' : 'u';
+    if (i.y > 0) return i.x !== 0 ? 'dd' : this.grounded && !lock ? 'f' : 'd';
+    return 'f';
+  }
+
+  private setHurt(): void {
+    const h = this.hurt;
+    h.x = this.x + (this.prone ? this.dir * 2 : 0);
+    h.y = this.y - (this.prone ? 0 : 2);
+    h.w = this.prone ? 20 : 8;
+    h.h = this.prone ? 8 : 20;
+  }
+
+  private shoot(w: World, i: Input): void {
+    if (this.cool > 0) this.cool--;
+    // Apertar repetidamente dispara um pouco antes do intervalo automático.
+    if (!i.fire && !i.firePressed) return;
+    if (this.cool > (i.firePressed ? 4 : 0)) return;
+    const a = AIMS[this.aim], g = WEAPONS[this.s.weapon];
+    this.cool = g.rate;
+    g.fire(w, this.index, { x: this.x + a.mx * this.dir, y: this.y + a.my, dx: a.dx * this.dir, dy: a.dy });
+    w.run.stats.shots++;
+    w.sfx(g.sfx);
+  }
+
+  /** Um toque inimigo. Só o Estagiário aguenta mais de um. */
+  touch(w: World): void {
+    if (!this.alive || this.invuln > 0) return;
+    if (--this.hits > 0) {
+      this.invuln = 90;
+      w.sfx('dano');
+      w.shake(3);
+      return;
+    }
+    this.kill(w);
+  }
+
+  kill(w: World): void {
+    if (!this.alive) return;
+    this.dead = 1;
+    this.vx = -this.dir * 1.2;
+    this.vy = -4;
+    this.clingers = 0;
+    this.ride = null;
+    this.s.lives--;
+    this.s.weapon = 'G';
+    w.run.stats.deaths++;
+    w.sfx('morte');
+    w.shake(5);
+    w.hitstop = 6;
+    w.burst(this.x, this.y - 14, 'pixel', 18);
+  }
+
+  private stepDead(w: World): void {
+    this.dead++;
+    this.vy = Math.min(this.vy + FEEL.gravity, FEEL.maxFall);
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.dead < 70) return;
+    if (this.s.lives <= 0) { this.out = true; return; }
+    this.respawn(w);
+  }
+
+  respawn(w: World): void {
+    this.dead = 0;
+    this.out = false;
+    this.hits = this.maxHits;
+    this.invuln = FEEL.invuln;
+    let x = this.safeX, y = this.safeY;
+    // Se a câmera já passou do chão seguro (co-op ou chefe), volta junto do parceiro.
+    const c = w.cam;
+    if (x < c.x + 8 || x > c.x + VIEW_W - 8 || y < c.y || y > c.y + VIEW_H + 8) {
+      const mate = w.players.find(p => p !== this && p.alive);
+      if (mate) { x = mate.safeX; y = mate.safeY; }
+    }
+    this.place(x, y);
+    this.grounded = true;
+    w.sfx('renasce');
+  }
+
+  draw(p: Painter): void {
+    if (this.out) return;
+    const f = FRAMES[this.index];
+    if (this.dead) { p.sprite(f.dead, this.x, this.y - 12, this.dir < 0, false, 1, this.dead * 0.12 * -this.dir); return; }
+    if (this.invuln > 0 && this.invuln % 6 < 3) return;
+    const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[1 + (Math.floor(this.walk) % 8)] : 'stand';
+    p.foot(f.m[this.aim][leg], this.x, this.y, this.dir < 0);
+    if (this.hits > 1) p.sprite('ui_cafe', this.x - this.dir * 12, this.y - 34 + Math.sin(p.t * 0.1) * 2);
+  }
+}

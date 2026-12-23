@@ -1,0 +1,106 @@
+import { TILE, VIEW_H } from './const';
+import { Grid, T } from './physics';
+import type { Who } from './types';
+import type { EnemyKind } from './enemies';
+import type { BossId } from './bosses';
+
+/**
+ * Formato das fases. Uma fase é uma lista de seções coladas uma na outra; dentro da seção as
+ * coordenadas são locais e em blocos de 16 px. Assim dá para mudar uma seção sem recalcular o resto.
+ */
+export type TileKind = '#' | '=' | '>' | '<' | '^';
+export type FoeSpec = [kind: EnemyKind, x: number, y: number, param?: string];
+
+export type PropSpec =
+  | { t: 'mover'; x: number; y: number; w: number; dx?: number; dy?: number; period: number; phase?: number; skin: 'cadeira' | 'metal' | 'papel' }
+  | { t: 'sheet'; x: number; y: number; w: number; period: number; phase?: number }
+  | { t: 'press'; x: number; y: number; len: number; period: number; phase?: number }
+  | { t: 'shock'; x: number; y: number; w: number; period: number; phase?: number }
+  | { t: 'fan'; x: number; y: number; w: number; h: number; fx?: number; fy?: number; period?: number }
+  | { t: 'head'; x: number; y: number; w: number; len: number; period: number }
+  | { t: 'clock'; x: number; y: number };
+
+export interface Section {
+  /** Largura (fases laterais) ou altura (fase vertical), em blocos. */
+  size: number;
+  tiles: [kind: TileKind, x: number, y: number, w: number, h?: number][];
+  foes?: FoeSpec[];
+  props?: PropSpec[];
+  signs?: [x: number, y: number, text: string][];
+  decor?: [frame: string, x: number, y: number][];
+  /** Falas disparadas quando o jogador chega em `at` (x ou, na vertical, y). */
+  radio?: [at: number, who: Who, text: string][];
+  checkpoint?: [x: number, y: number];
+  /** Trava a câmera nesta seção até todas as ondas serem atendidas. */
+  arena?: FoeSpec[][];
+  boss?: BossId;
+}
+
+export interface LevelData {
+  name: string;
+  subtitle: string;
+  theme: ThemeId;
+  dir: 'right' | 'up';
+  start: [x: number, y: number];
+  timeLimit?: number;
+  sections: Section[];
+}
+export type ThemeId = 'escritorio' | 'almoxarifado' | 'servidores' | 'diretoria' | 'nucleo';
+
+export const ROWS = 17;
+
+interface At { x: number; y: number }
+export interface Level {
+  data: LevelData;
+  grid: Grid;
+  start: At;
+  foes: (At & { kind: EnemyKind; param: string; zone: number })[];
+  props: PropSpec[];
+  signs: (At & { text: string })[];
+  decor: (At & { frame: string })[];
+  radio: { at: number; who: Who; text: string }[];
+  checkpoints: At[];
+  arenas: { x: number; w: number; waves: { kind: EnemyKind; x: number; y: number; param: string }[][] }[];
+  boss: { id: BossId; x: number; y: number };
+}
+
+const CODE: Record<TileKind, number> = { '#': T.SOLID, '=': T.ONEWAY, '>': T.BELT_R, '<': T.BELT_L, '^': T.SPIKE };
+
+/** Converte os dados de uma fase em grade de colisão e listas em pixels. */
+export function compile(data: LevelData): Level {
+  const up = data.dir === 'up';
+  const total = data.sections.reduce((n, s) => n + s.size, 0);
+  const grid = up ? new Grid(VIEW_COLS, total) : new Grid(total, ROWS);
+  const lv: Level = {
+    data, grid, start: { x: 0, y: 0 }, foes: [], props: [], signs: [], decor: [],
+    radio: [], checkpoints: [], arenas: [], boss: { id: 'valdemar', x: 0, y: 0 },
+  };
+  // Na vertical a primeira seção fica embaixo e as outras são empilhadas para cima.
+  let cursor = up ? total : 0;
+  data.sections.forEach((s, zone) => {
+    if (up) cursor -= s.size;
+    const ox = up ? 0 : cursor;
+    const oy = up ? cursor : 0;
+    const px = (x: number, y: number): At => ({ x: (x + ox) * TILE, y: (y + oy) * TILE });
+    for (const [k, x, y, w, h = 1] of s.tiles)
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) grid.set(ox + x + c, oy + y + r, CODE[k]);
+    for (const [kind, x, y, param = ''] of s.foes ?? []) lv.foes.push({ kind, param, zone, ...px(x, y) });
+    for (const p of s.props ?? []) lv.props.push({ ...p, x: p.x + ox, y: p.y + oy });
+    for (const [x, y, text] of s.signs ?? []) lv.signs.push({ text, ...px(x, y) });
+    for (const [frame, x, y] of s.decor ?? []) lv.decor.push({ frame, ...px(x, y) });
+    for (const [at, who, text] of s.radio ?? []) lv.radio.push({ who, text, at: (at + (up ? oy : ox)) * TILE });
+    if (s.checkpoint) lv.checkpoints.push(px(...s.checkpoint));
+    if (s.arena) lv.arenas.push({
+      x: ox * TILE, w: s.size * TILE,
+      waves: s.arena.map(w => w.map(([kind, x, y, param = '']) => ({ kind, param, ...px(x, y) }))),
+    });
+    if (s.boss) lv.boss = { id: s.boss, ...px(0, 0) };
+    if (zone === 0) lv.start = px(...data.start);
+    if (!up) cursor += s.size;
+  });
+  return lv;
+}
+
+export const VIEW_COLS = 30;
+/** Menor e maior rolagem vertical da câmera para uma fase. */
+export const camRangeY = (g: Grid): [number, number] => [0, g.rows * TILE - VIEW_H];

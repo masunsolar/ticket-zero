@@ -1,0 +1,599 @@
+import { FEEL, TILE, VIEW_H, VIEW_W } from './const';
+import { camRangeY, type Level } from './level';
+import { isSolid, overlap, T } from './physics';
+import { Player } from './player';
+import { Pool } from './pool';
+import { makeProp, type Prop, type Surface } from './props';
+import { Rng } from './rng';
+import { FOE_SHOTS, type FoeShot } from './shots';
+import { PLAYER_SHOTS, WEAPONS, type PlayerShot } from './weapons';
+import { ENEMIES, Enemy, type EnemyKind } from './enemies';
+import { makeBoss, type Boss } from './bosses';
+import type { Input, ItemId, Painter, RadioLine, Run, Who } from './types';
+
+export class Bullet {
+  active = false;
+  x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0; w = 0; h = 0;
+  life = 0; rot = 0; owner = 0;
+  kind: PlayerShot = 'grampo';
+  foe: FoeShot = 'tinta';
+  /** Último alvo atingido: o laser atravessa, mas não fere o mesmo alvo todo passo. */
+  last = 0; lastT = 0;
+}
+class Item { active = false; x = 0; y = 0; px = 0; py = 0; w = 14; h = 12; vx = 0; vy = 0; grounded = false; wall = 0; id: ItemId = 'M'; life = 0 }
+export type Debris = 'pixel' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca';
+class Particle { active = false; x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0; life = 0; max = 1; size = 1; color = 0; g = 0; frame = '' }
+class Float { active = false; x = 0; y = 0; life = 0; text = '' }
+
+const COLORS: Record<Debris, number[]> = {
+  pixel: [0x3a7bd5, 0xe8a878, 0x4a2c20, 0xf4f4f0, 0x3b3f63],
+  papel: [0xf4f4f0, 0xd8dce8, 0xffffff],
+  tinta: [0x18c0e0, 0xe03a9a, 0xf0d020, 0x2a1a50],
+  toner: [0x2a2438, 0x4a4460, 0x181420],
+  faisca: [0xfff27a, 0xffb030, 0xffffff],
+  fumaca: [0x9aa0ae, 0x5b6070, 0xd8dce8],
+};
+const WEAPON_DROPS: ItemId[] = ['M', 'S', 'L', 'F'];
+
+export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean; atBoss?: boolean }
+
+export class World {
+  tick = 0;
+  hitstop = 0;
+  god: boolean;
+  state: 'play' | 'boss' | 'clear' | 'over' = 'play';
+  readonly rng: Rng;
+  readonly grid;
+  readonly players: Player[];
+  readonly shots = new Pool(96, () => new Bullet());
+  readonly foeShots = new Pool(160, () => new Bullet());
+  readonly enemies = new Pool(48, () => new Enemy());
+  readonly items = new Pool(8, () => new Item());
+  readonly particles = new Pool(420, () => new Particle());
+  readonly floats = new Pool(10, () => new Float());
+  readonly props: Prop[];
+  readonly surfaces: Surface[];
+  boss: Boss | null = null;
+  bossIntro = 0;
+  /** Passos desde a derrota do chefe. */
+  clearT = 0;
+  cam = { x: 0, y: 0, px: 0, py: 0, min: 0, max: 0 };
+  belt = FEEL.belt;
+  windPower = 1;
+  checkpoint: number;
+  /** Tempo restante em passos; -1 = fase sem prazo. */
+  time = -1;
+  shakeAmt = 0;
+  arena: { left: number; total: number } | null = null;
+  radio: (RadioLine & { t: number }) | null = null;
+  readonly sounds: string[] = [];
+  private radioQ: RadioLine[] = [];
+  private radioAt = 0;
+  private foeDone: boolean[];
+  private arenaI = 0;
+  private wave = 0;
+  private waveT = 0;
+  private bossDrone = 0;
+
+  constructor(readonly level: Level, readonly run: Run, o: WorldOpts = {}) {
+    this.rng = new Rng(o.seed ?? 7);
+    this.god = o.god ?? false;
+    this.checkpoint = o.checkpoint ?? -1;
+    this.grid = level.grid;
+    this.props = level.props.map(makeProp);
+    this.surfaces = this.props.flatMap(p => (p.surface ? [p.surface] : []));
+    this.time = level.data.timeLimit ? level.data.timeLimit * 60 : -1;
+    const at = this.checkpoint >= 0 ? level.checkpoints[this.checkpoint] : level.start;
+    this.players = run.players.map((s, i) => {
+      const p = new Player(i, s, run.diff.hits);
+      p.place(at.x - i * 14, at.y);
+      p.invuln = 60;
+      return p;
+    });
+    const up = this.vertical;
+    // O que ficou para trás do checkpoint não volta a acontecer.
+    const passed = (x: number, y: number): boolean => this.checkpoint >= 0 && (up ? y > at.y + 40 : x < at.x - 40);
+    this.foeDone = level.foes.map(f => passed(f.x, f.y));
+    while (this.radioAt < level.radio.length && this.checkpoint >= 0 && (up ? level.radio[this.radioAt].at > at.y : level.radio[this.radioAt].at < at.x)) this.radioAt++;
+    while (this.arenaI < level.arenas.length && level.arenas[this.arenaI].x < at.x - 40) this.arenaI++;
+    this.cam.max = this.grid.cols * TILE - VIEW_W;
+    this.cam.x = Math.max(0, Math.min(this.cam.max, at.x - 200));
+    const [y0, y1] = camRangeY(this.grid);
+    this.cam.y = Math.max(y0, Math.min(y1, at.y - 170));
+    this.cam.px = this.cam.x; this.cam.py = this.cam.y;
+  }
+
+  get vertical(): boolean { return this.level.data.dir === 'up'; }
+
+  step(inputs: readonly Input[]): void {
+    this.savePrev();
+    if (this.hitstop > 0) { this.hitstop--; return; }
+    this.tick++;
+    this.run.stats.steps++;
+    if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - 0.35);
+    for (const p of this.props) p.step(this);
+    for (const p of this.players) {
+      p.step(this, inputs[p.index]);
+      if (p.alive) this.clampToCamera(p);
+    }
+    this.camera();
+    this.script();
+    for (const e of this.enemies.items) if (e.active) this.stepEnemy(e);
+    this.stepBoss();
+    this.stepShots();
+    this.stepFoeShots();
+    this.stepItems();
+    this.stepParticles();
+    if (this.state !== 'clear' && this.players.every(p => p.out)) this.state = 'over';
+  }
+
+  /** Guarda a posição anterior de tudo: o desenho interpola entre ela e a atual. */
+  private savePrev(): void {
+    this.cam.px = this.cam.x; this.cam.py = this.cam.y;
+    for (const p of this.players) { p.px = p.x; p.py = p.y; }
+    if (this.boss) { this.boss.px = this.boss.x; this.boss.py = this.boss.y; }
+    for (const pool of [this.shots, this.foeShots, this.enemies, this.items, this.particles])
+      for (const o of pool.items) if (o.active) { o.px = o.x; o.py = o.y; }
+  }
+
+  // ---------------------------------------------------------------- serviços usados pelas entidades
+
+  sfx(name: string): void { if (this.sounds.length < 12) this.sounds.push(name); }
+  shake(n: number): void { this.shakeAmt = Math.max(this.shakeAmt, n); }
+  say(who: Who, text: string): void {
+    // Quem corre pela fase não fica ouvindo recado velho.
+    if (this.radioQ.length > 1) this.radioQ.shift();
+    this.radioQ.push({ who, text });
+  }
+  addTime(s: number): void { if (this.time >= 0) this.time = Math.max(60, this.time + s * 60); }
+
+  /** Jogador vivo mais próximo, ou o último conhecido se todos estiverem caídos. */
+  near(x: number): Player {
+    let best = this.players[0], d = Infinity;
+    for (const p of this.players) {
+      const k = Math.abs(p.x - x) + (p.alive ? 0 : 1e6);
+      if (k < d) { d = k; best = p; }
+    }
+    return best;
+  }
+  hurtPlayer(p: Player): void { if (!this.god && this.state !== 'clear') p.touch(this); }
+  hurtRect(x: number, y: number, w: number, h: number): void {
+    for (const p of this.players) {
+      const b = p.hurt;
+      if (p.alive && b.x + b.w / 2 > x && b.x - b.w / 2 < x + w && b.y > y && b.y - b.h < y + h) this.hurtPlayer(p);
+    }
+  }
+  windX(p: Player): number { return this.wind(p, 'fx'); }
+  windY(p: Player): number { return this.wind(p, 'fy'); }
+  private wind(p: Player, k: 'fx' | 'fy'): number {
+    let f = 0;
+    for (const pr of this.props) {
+      const z = pr.wind;
+      if (z && p.x > z.x && p.x < z.x + z.w && p.y > z.y && p.y - 10 < z.y + z.h) f += z[k];
+    }
+    return f;
+  }
+
+  playerShot(owner: number, kind: PlayerShot, x: number, y: number, vx: number, vy: number): void {
+    const d = PLAYER_SHOTS[kind], b = this.shots.get();
+    b.kind = kind; b.owner = owner; b.w = d.w; b.h = d.h; b.life = d.life; b.last = 0;
+    b.x = b.px = x; b.y = b.py = y; b.vx = vx; b.vy = vy;
+    b.rot = d.spin ? 0 : Math.atan2(vy, vx);
+  }
+  foeShot(kind: FoeShot, x: number, y: number, vx: number, vy: number, life = 300): void {
+    const d = FOE_SHOTS[kind], b = this.foeShots.get();
+    const k = d.g ? 1 : this.run.diff.speed; // tiros em arco são calculados para acertar o alvo; não escalar
+    b.foe = kind; b.w = d.w; b.h = d.h; b.life = life;
+    b.x = b.px = x; b.y = b.py = y; b.vx = vx * k; b.vy = vy * k; b.rot = 0;
+  }
+  aimShot(kind: FoeShot, x: number, y: number, speed: number, off = 0): void {
+    const p = this.near(x);
+    const a = Math.atan2(p.y - 14 - y, p.x - x) + off;
+    this.foeShot(kind, x, y, Math.cos(a) * speed, Math.sin(a) * speed);
+  }
+  /** Arremesso que cai em (tx, ty) depois de `t` passos. */
+  lob(kind: FoeShot, x: number, y: number, tx: number, ty: number, t: number): void {
+    const g = FOE_SHOTS[kind].g;
+    this.foeShot(kind, x, y, (tx - x) / t, (ty - y) / t - (g * t) / 2);
+  }
+  spawn(kind: EnemyKind, x: number, y: number, param = ''): Enemy {
+    const e = this.enemies.get();
+    e.reset(kind, x, y, param);
+    if (this.near(x).x < x) e.dir = -1;
+    e.def.init?.(e, this);
+    return e;
+  }
+  dropItem(id: ItemId, x: number, y: number): void {
+    const it = this.items.get();
+    it.id = id; it.x = it.px = x; it.y = it.py = y; it.vx = 0.4; it.vy = -3; it.life = 720;
+  }
+  burst(x: number, y: number, kind: Debris, n: number, power = 2.4): void {
+    for (let i = 0; i < n; i++) {
+      const p = this.particles.get(), a = Math.random() * Math.PI * 2, s = Math.random() * power;
+      const c = COLORS[kind];
+      p.x = p.px = x; p.y = p.py = y;
+      p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s - (kind === 'fumaca' ? 0.4 : 0.8);
+      p.g = kind === 'papel' ? 0.04 : kind === 'fumaca' ? -0.01 : 0.13;
+      p.max = p.life = 22 + Math.random() * (kind === 'papel' ? 50 : 22);
+      p.size = kind === 'papel' ? 4 : kind === 'fumaca' ? 3 : 1 + Math.floor(Math.random() * 3);
+      p.color = c[Math.floor(Math.random() * c.length)];
+    }
+  }
+  dust(x: number, y: number): void { this.burst(x, y - 1, 'fumaca', 4, 0.9); }
+  explode(x: number, y: number, r = 20): void {
+    this.sfx('explosao');
+    this.shake(r > 30 ? 4 : 2);
+    this.burst(x, y, 'faisca', 8, 3);
+    this.burst(x, y, 'fumaca', 8, 2);
+  }
+  float(text: string, x: number, y: number): void {
+    const f = this.floats.get();
+    f.text = text; f.x = x; f.y = y; f.life = 50;
+  }
+  addScore(n: number): void { this.run.score += Math.round((n * this.run.diff.score) / 10) * 10; }
+
+  // ---------------------------------------------------------------- roteiro da fase
+
+  private clampToCamera(p: Player): void {
+    const c = this.cam;
+    p.x = Math.max(c.x + 8, Math.min(c.x + VIEW_W - 8, p.x));
+    if (this.players.length > 1 && p.y > c.y + VIEW_H + 60 && this.vertical) p.kill(this);
+  }
+
+  private camera(): void {
+    const c = this.cam;
+    let n = 0, sx = 0, sy = 0;
+    for (const p of this.players) if (p.alive) { n++; sx += p.x; sy += p.y; }
+    if (!n) return;
+    sx /= n; sy /= n;
+    // Janela morta: a câmera só anda quando o jogador empurra a borda, sempre em bloco com ele.
+    let tx = c.x;
+    if (sx > c.x + 225) tx = sx - 225; else if (sx < c.x + 180) tx = sx - 180;
+    tx = Math.max(c.min, Math.min(c.max, tx));
+    let ty = c.y;
+    const lo = this.vertical ? 150 : 90;
+    if (sy > c.y + 215) ty = sy - 215; else if (sy < c.y + lo) ty = sy - lo;
+    const [y0, y1] = camRangeY(this.grid);
+    ty = Math.max(y0, Math.min(y1, ty));
+    c.x += Math.max(-4, Math.min(4, tx - c.x));
+    c.y += Math.max(-5.5, Math.min(5.5, ty - c.y));
+  }
+
+  private script(): void {
+    const lv = this.level, c = this.cam;
+    let lead: Player | null = null;
+    for (const p of this.players) if (p.alive && (!lead || (this.vertical ? p.y < lead.y : p.x > lead.x))) lead = p;
+
+    if (this.radio) { if (--this.radio.t <= 0) this.radio = null; }
+    else if (this.radioQ.length) {
+      const l = this.radioQ.shift()!;
+      this.radio = { ...l, t: 90 + l.text.length * 3 };
+      this.sfx('radio');
+    }
+    if (this.time > 0 && this.state === 'play') {
+      this.time--;
+      if (this.time < 600 && this.time % 60 === 0) this.sfx('tique');
+      if (this.time === 0) {
+        this.time = 60 * 60;
+        this.say('prazo', 'PRAZO ESTOURADO! MAIS 60 SEGUNDOS, E É O ÚLTIMO!');
+        if (!this.god) for (const p of this.players) { p.invuln = 0; p.hits = 1; p.kill(this); }
+      }
+    }
+    if (!lead) return;
+    const past = (v: number): boolean => (this.vertical ? lead.y <= v : lead.x >= v);
+
+    while (this.radioAt < lv.radio.length && past(lv.radio[this.radioAt].at)) {
+      const r = lv.radio[this.radioAt++];
+      this.say(r.who, r.text);
+    }
+    lv.checkpoints.forEach((k, i) => {
+      if (i > this.checkpoint && past(this.vertical ? k.y : k.x) && lead.grounded) {
+        this.checkpoint = i;
+        this.sfx('checkpoint');
+        this.float('CHAMADO SALVO', k.x, k.y - 50);
+      }
+    });
+    lv.foes.forEach((f, i) => {
+      if (this.foeDone[i] || this.state !== 'play') return;
+      if (f.x > c.x - 24 && f.x < c.x + VIEW_W + 20 && f.y > c.y - 24 && f.y < c.y + VIEW_H + 40) {
+        this.foeDone[i] = true;
+        this.spawn(f.kind, f.param === 'atras' ? c.x - 12 : f.x, f.y, f.param);
+      }
+    });
+    this.stepArena(lead);
+    this.checkBossDoor(lead);
+  }
+
+  private stepArena(lead: Player): void {
+    const a = this.level.arenas[this.arenaI];
+    if (!a) return;
+    if (!this.arena) {
+      if (lead.x < a.x + 100) return;
+      this.arena = { left: a.waves.reduce((n, w) => n + w.length, 0), total: 0 };
+      this.arena.total = this.arena.left;
+      // Quem ficou fora da sala não pode atirar de onde o jogador não alcança.
+      for (const e of this.enemies.items) if (e.active && e.x < a.x - 8 && !(e.kind === 'perguntinha' && e.state === 1)) e.active = false;
+      this.cam.min = a.x;
+      this.cam.max = a.x + a.w - VIEW_W;
+      this.wave = 0;
+      this.waveT = 40;
+      this.sfx('senha');
+    }
+    let live = 0;
+    for (const e of this.enemies.items) if (e.active && e.arena) live++;
+    if (this.waveT > 0) {
+      if (--this.waveT === 0) {
+        for (const f of a.waves[this.wave]) {
+          const e = this.spawn(f.kind, f.param === 'atras' ? this.cam.x - 12 : f.x, f.y, f.param);
+          e.arena = true;
+          live++;
+        }
+        this.wave++;
+      }
+    } else if (live === 0) {
+      if (this.wave < a.waves.length) this.waveT = 50;
+      else {
+        this.arenaI++;
+        this.arena = null;
+        this.cam.min = 0;
+        this.cam.max = this.grid.cols * TILE - VIEW_W;
+        this.sfx('liberado');
+        this.float('FILA LIBERADA!', this.cam.x + 240, this.cam.y + 90);
+        return;
+      }
+    }
+    let waiting = live;
+    for (let i = this.wave; i < a.waves.length; i++) waiting += a.waves[i].length;
+    this.arena.left = waiting;
+  }
+
+  private checkBossDoor(lead: Player): void {
+    if (this.state !== 'play') return;
+    const b = this.level.boss;
+    if (this.vertical ? !(lead.grounded && lead.y <= b.y + 15 * TILE) : lead.x < b.x + 90) return;
+    this.state = 'boss';
+    this.bossIntro = 150;
+    this.enemies.clear();
+    this.foeShots.clear();
+    for (const p of this.players) p.clingers = 0;
+    if (this.vertical) {
+      // Fecha o alçapão: a arena vira chão inteiro e ninguém cai de volta.
+      const r = (b.y + 15 * TILE) / TILE;
+      for (let c = 0; c < this.grid.cols; c++) if (!isSolid(this.grid.at(c, r))) this.grid.set(c, r, T.SOLID);
+      for (const p of this.players) if (p.alive && p.y > b.y + 15 * TILE) p.place(lead.x, lead.y);
+    } else {
+      this.cam.min = b.x;
+      this.cam.max = b.x;
+    }
+    this.checkpoint = this.level.checkpoints.length - 1;
+    this.boss = makeBoss(b.id, this, b.x, b.y);
+    this.sfx('alerta');
+  }
+
+  // ---------------------------------------------------------------- entidades
+
+  private stepEnemy(e: Enemy): void {
+    e.step(this);
+    if (!e.active) return;
+    const c = this.cam;
+    if (e.x < c.x - 90 || e.x > c.x + VIEW_W + 90 || e.y > c.y + VIEW_H + 160 || e.y < c.y - 260) { e.active = false; return; }
+    if (e.touch) for (const p of this.players) if (p.alive && overlap(p.hurt, e)) this.hurtPlayer(p);
+  }
+
+  damage(e: Enemy, dmg: number, bx = e.x, by = e.y - e.h / 2): boolean {
+    if (!e.shootable) return false;
+    if (e.def.onHit && !e.def.onHit(e, this)) {
+      this.sfx('tinido');
+      this.burst(bx, by, 'faisca', 3);
+      return true;
+    }
+    e.hp -= dmg;
+    e.flash = 4;
+    this.run.stats.hits++;
+    this.burst(bx, by, 'faisca', 2);
+    if (e.hp <= 0) this.killEnemy(e);
+    else this.sfx('acerto');
+    return true;
+  }
+  killEnemy(e: Enemy): void {
+    e.active = false;
+    e.def.onDeath?.(e, this);
+    this.run.stats.kills++;
+    this.addScore(e.def.score);
+    if (e.def.score) this.float(String(e.def.score), e.x, e.y - e.h);
+    const d = e.def.debris;
+    if (d === 'pixel') { this.sfx('desinstala'); this.burst(e.x, e.y - e.h / 2, 'pixel', 22); }
+    else { this.explode(e.x, e.y - e.h / 2); this.burst(e.x, e.y - e.h / 2, 'papel', 10, 3); this.burst(e.x, e.y - e.h / 2, 'tinta', 12, 3); }
+  }
+
+  private stepBoss(): void {
+    const b = this.boss;
+    if (!b) return;
+    if (this.bossIntro > 0) { this.bossIntro--; b.intro(this); return; }
+    if (this.state === 'clear') { this.clearT++; b.dyingStep(this); return; }
+    b.tick(this);
+    // Nunca deixa a luta sem alternativa: um drone de arma passa de tempos em tempos.
+    if (++this.bossDrone % 1100 === 300) this.spawn('drone', this.cam.x - 10, this.cam.y + 60, this.rng.pick(WEAPON_DROPS));
+    for (const box of b.boxes)
+      if (box.on && box.touch) for (const p of this.players) if (p.alive && overlap(p.hurt, box)) this.hurtPlayer(p);
+    if (b.hp <= 0) {
+      this.state = 'clear';
+      this.clearT = 0;
+      this.hitstop = 14;
+      this.foeShots.clear();
+      for (const e of this.enemies.items) if (e.active && e.def.debris) this.killEnemy(e);
+      this.addScore(5000);
+      this.run.stats.kills++;
+      this.sfx('chefe');
+      this.shake(8);
+    }
+  }
+
+  private stepShots(): void {
+    const c = this.cam;
+    for (const b of this.shots.items) {
+      if (!b.active) continue;
+      const d = PLAYER_SHOTS[b.kind];
+      b.x += b.vx; b.y += b.vy;
+      if (d.spin) b.rot += d.spin;
+      if (b.lastT > 0 && --b.lastT === 0) b.last = 0;
+      const off = b.x < c.x - 12 || b.x > c.x + VIEW_W + 12 || b.y < c.y - 12 || b.y > c.y + VIEW_H + 12;
+      if (--b.life <= 0 || off) { b.active = false; if (!off && d.blast) this.blast(b, d.blast); continue; }
+      if (isSolid(this.grid.atPx(b.x, b.y))) {
+        b.active = false;
+        this.burst(b.x - b.vx, b.y - b.vy, 'faisca', 3, 1.4);
+        if (d.blast) this.blast(b, d.blast);
+        continue;
+      }
+      this.shotVsTargets(b, d);
+    }
+  }
+
+  private shotVsTargets(b: Bullet, d: (typeof PLAYER_SHOTS)[PlayerShot]): void {
+    // Projéteis têm y no centro; a caixa de colisão usa y na base.
+    const box = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h };
+    for (const e of this.enemies.items) {
+      if (!e.active || !e.shootable || b.last === e.id || !overlap(box, e)) continue;
+      this.damage(e, d.dmg, b.x, b.y);
+      if (d.pierce) { b.last = e.id; b.lastT = 20; continue; }
+      b.active = false;
+      if (d.blast) this.blast(b, d.blast);
+      return;
+    }
+    const boss = this.boss;
+    if (!boss || this.bossIntro > 0 || this.state !== 'boss') return;
+    for (let i = 0; i < boss.boxes.length; i++) {
+      const h = boss.boxes[i];
+      if (!h.on || b.last === -1 - i || !overlap(box, h)) continue;
+      this.hitBoss(i, d.dmg, b.x, b.y);
+      if (d.pierce) { b.last = -1 - i; b.lastT = 20; if (h.weak) continue; }
+      b.active = false;
+      if (d.blast) this.blast(b, d.blast);
+      return;
+    }
+  }
+
+  private hitBoss(i: number, dmg: number, x: number, y: number): void {
+    const boss = this.boss!;
+    this.burst(x, y, 'faisca', 2);
+    if (boss.boxes[i].weak) {
+      boss.onHit(i, dmg, this);
+      boss.flash = 3;
+      this.run.stats.hits++;
+      this.sfx('acerto');
+    } else this.sfx('tinido');
+  }
+
+  /** Explosão do Format C: fere tudo no raio, inclusive um chefe com ponto fraco exposto. */
+  private blast(b: Bullet, r: number): void {
+    this.explode(b.x, b.y, r);
+    for (const e of this.enemies.items)
+      if (e.active && e.shootable && Math.hypot(e.x - b.x, e.y - e.h / 2 - b.y) < r + e.w / 2) this.damage(e, 2);
+    const boss = this.boss;
+    if (!boss || this.state !== 'boss' || this.bossIntro > 0) return;
+    const box = { x: b.x, y: b.y + r / 2, w: r, h: r };
+    const i = boss.boxes.findIndex(h => h.on && h.weak && overlap(box, h));
+    if (i >= 0) this.hitBoss(i, 2, b.x, b.y);
+  }
+
+  private stepFoeShots(): void {
+    const c = this.cam;
+    for (const b of this.foeShots.items) {
+      if (!b.active) continue;
+      const d = FOE_SHOTS[b.foe];
+      b.vy += d.g; b.x += b.vx; b.y += b.vy; b.rot += d.r;
+      if (--b.life <= 0 || b.x < c.x - 40 || b.x > c.x + VIEW_W + 40 || b.y > c.y + VIEW_H + 20 || b.y < c.y - 120) { b.active = false; continue; }
+      if (b.foe !== 'celula' && b.foe !== 'onda' && b.y > c.y && isSolid(this.grid.atPx(b.x, b.y + b.h / 2))) {
+        b.active = false;
+        this.burst(b.x, b.y, d.splash, 5, 1.6);
+        continue;
+      }
+      const box = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h };
+      for (const p of this.players) if (p.alive && p.invuln <= 0 && overlap(box, p.hurt)) { b.active = false; this.hurtPlayer(p); }
+    }
+  }
+
+  private stepItems(): void {
+    for (const it of this.items.items) {
+      if (!it.active) continue;
+      if (--it.life <= 0) { it.active = false; continue; }
+      it.grounded = false;
+      it.vy = Math.min(it.vy + 0.18, 3);
+      it.x = Math.max(this.cam.x + 12, Math.min(this.cam.x + VIEW_W - 12, it.x + it.vx));
+      // Itens param em qualquer chão, inclusive plataformas de atravessar.
+      const ny = it.y + it.vy, r = Math.floor(ny / TILE), t = this.grid.at(Math.floor(it.x / TILE), r);
+      if (it.vy > 0 && (isSolid(t) || (t === T.ONEWAY && it.y <= r * TILE + 0.01))) { it.y = r * TILE; it.vy = 0; it.vx = 0; } else it.y = ny;
+      // Caiu num poço: flutua para o jogador ter chance de pegar.
+      const floor = this.cam.y + VIEW_H - 40;
+      if (it.y > floor) { it.y = floor; it.vy = 0; it.vx = 0; }
+      for (const p of this.players) {
+        if (!p.alive || !overlap(p, it)) continue;
+        it.active = false;
+        this.pickup(p, it.id);
+        break;
+      }
+    }
+  }
+
+  pickup(p: Player, id: ItemId): void {
+    this.sfx('item');
+    this.addScore(500);
+    if (id === 'R') { this.reboot(); return; }
+    p.s.weapon = id;
+    this.float(WEAPONS[id].name, p.x, p.y - 40);
+  }
+  /** "Já tentou reiniciar?": limpa a tela e tira um pedaço do chefe. */
+  reboot(): void {
+    this.sfx('reboot');
+    this.shake(7);
+    this.float('JÁ TENTOU REINICIAR?', this.cam.x + 240, this.cam.y + 110);
+    this.foeShots.clear();
+    for (const e of this.enemies.items) if (e.active && e.def.debris) this.killEnemy(e);
+    if (this.boss && this.state === 'boss') this.boss.hp = Math.max(1, this.boss.hp - this.boss.maxHp * 0.1);
+  }
+
+  private stepParticles(): void {
+    for (const p of this.particles.items) {
+      if (!p.active) continue;
+      if (--p.life <= 0) { p.active = false; continue; }
+      p.vy += p.g; p.vx *= 0.97; p.x += p.vx; p.y += p.vy;
+    }
+    for (const f of this.floats.items) if (f.active) { f.y -= 0.5; if (--f.life <= 0) f.active = false; }
+  }
+
+  liveObjects(): number {
+    return this.shots.count() + this.foeShots.count() + this.enemies.count() + this.items.count() + this.particles.count();
+  }
+
+  // ---------------------------------------------------------------- desenho (uma camada por laço)
+
+  draw(p: Painter & { at(px: number, py: number, x: number, y: number): void }): void {
+    const c = this.cam;
+    const vis = (x: number, y: number): boolean => x > c.x - 60 && x < c.x + VIEW_W + 60 && y > c.y - 60 && y < c.y + VIEW_H + 60;
+    const still = (): void => p.at(0, 0, 0, 0);
+    still();
+    for (const d of this.level.decor) if (vis(d.x, d.y)) p.foot(d.frame, d.x, d.y);
+    this.level.checkpoints.forEach((k, i) => { if (vis(k.x, k.y)) p.foot(i <= this.checkpoint ? 'p_check1' : 'p_check0', k.x, k.y); });
+    for (const s of this.props) s.draw(p, this);
+    if (this.boss) { const b = this.boss; p.at(b.px, b.py, b.x, b.y); b.draw(p, this); }
+    for (const e of this.enemies.items) if (e.active && e.kind !== 'perguntinha') { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
+    for (const it of this.items.items) if (it.active && (it.life > 120 || it.life % 8 < 5)) {
+      p.at(it.px, it.py, it.x, it.y);
+      p.foot(ITEM_FRAME[it.id], it.x, it.y);
+    }
+    for (const pl of this.players) { p.at(pl.px, pl.py, pl.x, pl.y); pl.draw(p); }
+    // Quem gruda no jogador é desenhado por cima dele.
+    for (const e of this.enemies.items) if (e.active && e.kind === 'perguntinha') { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
+    for (const b of this.shots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(PLAYER_SHOTS[b.kind].frame, b.x, b.y, false, false, 1, b.rot); }
+    for (const b of this.foeShots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(FOE_SHOTS[b.foe].frame, b.x, b.y, b.vx < 0, false, 1, b.rot); }
+    for (const q of this.particles.items) if (q.active) {
+      p.at(q.px, q.py, q.x, q.y);
+      p.rect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size, q.color, Math.min(1, (q.life / q.max) * 2));
+    }
+    still();
+    for (const f of this.floats.items) if (f.active) p.text(f.text, f.x, f.y, 0xfff27a);
+  }
+}
+const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R' };
+
+export { ENEMIES };
