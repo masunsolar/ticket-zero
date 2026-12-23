@@ -32,9 +32,9 @@ node tests/navegador.mjs
 
 | Ação | Jogador 1 | Jogador 2 (Duda) | Gamepad |
 |---|---|---|---|
-| Mover e mirar | Setas | WASD | Direcional ou analógico |
-| Pular | X | G | A |
-| Atirar | Z | F | X |
+| Mover e mirar | Setas (sozinho, WASD também) | WASD | Direcional ou analógico |
+| Pular | X ou Espaço | G | A |
+| Atirar | Z ou J | F | X |
 | Mirar parado | C | H | RB |
 | Pausar | Esc | P | Start |
 

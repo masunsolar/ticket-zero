@@ -138,6 +138,34 @@ async function vazamento() {
   check('reinícios sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
+async function teclas() {
+  const { browser, page, errors } = await open();
+  await jump(page, 0, { god: true }); await page.waitForTimeout(400);
+  const hold = async (k, ms = 350) => { await page.keyboard.down(k); await page.waitForTimeout(ms); const r = await world(page, w => ({ vx: w.players[0].vx, vy: w.players[0].vy, aim: w.players[0].aim, n: w.run.stats.shots, g: w.players[0].grounded })); await page.keyboard.up(k); await page.waitForTimeout(700); return r; };
+  await page.screenshot({ path: 'shots/k_placas.png' });
+  check('setas e WASD andam', (await hold('ArrowRight')).vx > 1 && (await hold('KeyD')).vx > 1 && (await hold('KeyA')).vx < -1 && (await hold('ArrowLeft')).vx < -1);
+  check('W mira para cima, S deita', (await hold('KeyW')).aim === 'u' && (await hold('KeyS')).aim === 'p');
+  check('Espaço e X pulam', !(await hold('Space', 100)).g && !(await hold('KeyX', 100)).g);
+  const n0 = await world(page, w => w.run.stats.shots);
+  const n1 = (await hold('KeyJ')).n, n2 = (await hold('KeyZ')).n;
+  check('J e Z atiram', n1 > n0 && n2 > n1);
+  const m = await page.evaluate(async () => {
+    const { input } = await import('/src/input/input.ts');
+    const at = (k, p) => { input.flush(); input.press(k); const r = { ...input.read(p) }; input.release(k); input.flush(); return r; };
+    input.coop = true;
+    const teo = at('KeyD', 0).x, duda = at('KeyD', 1).x, dudaEsp = at('Space', 1).jump, teoEsp = at('Space', 0).jump;
+    input.coop = false;
+    input.bindKey(0, 'lock', 'Space'); input.bindKey(0, 'fire', 'KeyD');
+    const e = at('Space', 0), d = at('KeyD', 0);
+    input.reset();
+    return { teo, duda, dudaEsp, teoEsp, e: [e.lock, e.jump], d: [d.fire, d.x] };
+  });
+  check('co-op: WASD é só da Duda, Espaço só do Téo; tecla remapeada perde o atalho', JSON.stringify(m) === '{"teo":0,"duda":1,"dudaEsp":false,"teoEsp":true,"e":[true,false],"d":[true,0]}', JSON.stringify(m));
+  await page.evaluate(() => { const g = window.__game; g.scene.stop('jogo'); g.scene.start('controles'); }); await page.waitForTimeout(500);
+  await page.screenshot({ path: 'shots/k_controles.png' });
+  check('teclas sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
 async function coop() {
   const { browser, page, errors } = await open();
   await keys(page, 'ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'Enter'); await page.waitForTimeout(300);
@@ -179,7 +207,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { coop, toque,  menus, gamepad, velocidade, custo, vazamento };
+const all = { teclas, coop, toque,  menus, gamepad, velocidade, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

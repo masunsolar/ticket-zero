@@ -157,6 +157,7 @@ export class ControlsScene extends UiScene {
       if (this.row === ACTIONS.length + i) p.rect(180, y - 7, 120, 13, 0xe04848);
       p.text(s, 240, y);
     });
+    p.text('TÉO TAMBÉM PULA COM ESPAÇO E ATIRA COM J. SOZINHO, WASD VALE.', 240, 243, 0xd8dce8);
     p.text(this.waiting ? 'ESC CANCELA' : `${input.label('jump')} TROCA  ${input.label('pause')} VOLTA`, 240, 256, 0xfff27a);
     if (this.waiting) { this.waiting -= n; if (this.waiting <= 0) { this.waiting = 0; input.capture = null; } input.flush(); return; }
     const m = input.menu();
