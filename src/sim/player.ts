@@ -206,6 +206,7 @@ export class Player implements Body {
 
   /** Bebe um energético: o novo sempre substitui o anterior, inclusive a ressaca. */
   drink(w: World, id: BuffId): void {
+    if (w.sky && id !== 'asas') return; // sem chão, trocar as asas seria uma armadilha
     if (this.buff === 'asas' && id !== 'asas') this.land(w);
     this.buff = id;
     this.buffT = ENERGY[id].steps;
@@ -218,6 +219,7 @@ export class Player implements Body {
     if (this.under(w)) { this.slide = 1; this.slideDir = this.dir; } else this.h = 26;
   }
   private stepBuff(w: World): void {
+    if (w.sky) { this.buff = 'asas'; this.buffT = ENERGY.asas.steps; this.hang = 0; this.glide = false; return; }
     if (this.hang > 0) this.hang--;
     if (!this.buff || w.bossIntro > 0) return; // a apresentação do chefe não gasta a lata
     if (this.buff === 'monstro' && this.buffT % 2 === 0 && Math.abs(this.vx) + Math.abs(this.vy) > 0.5) w.burst(this.x - this.dir * 5, this.y - 10, 'energia', 1, 0.8);
@@ -242,7 +244,7 @@ export class Player implements Body {
     moveY(this, this.vy, w.grid, true);
     this.grounded = false;
     this.lowRoof = this.under(w);
-    this.y = Math.max(w.cam.y + 20 + this.h, Math.min(w.cam.y + VIEW_H - 8, this.y));
+    this.y = Math.max(w.cam.y + (w.sky ? 56 : 20) + this.h, Math.min(w.cam.y + VIEW_H - (w.sky ? 34 : 8), this.y)); // na luta aérea, o rádio e a barra do chefe ocupam as bordas
   }
   /** As asas acabaram em cima de um poço: elas ainda levam o Téo até o chão mais próximo. */
   private stepCarry(w: World, to: { x: number; y: number }): void {
@@ -441,9 +443,9 @@ export class Player implements Body {
     this.invuln = FEEL.invuln;
     // Com a câmera andando, o último chão seguro pode já ter saído da tela: volta no meio dela.
     if (w.auto) this.x = w.cam.x + 200;
-    const at = w.auto ? w.safeSpot(this) : { x: this.safeX, y: this.safeY };
+    const at = w.sky ? { x: w.cam.x + 90, y: w.cam.y + 140 } : w.auto ? w.safeSpot(this) : { x: this.safeX, y: this.safeY };
     this.place(at.x, at.y);
-    this.grounded = true;
+    this.grounded = !w.sky;
     w.sfx('renasce');
   }
 

@@ -96,6 +96,35 @@ export function addClients(o: Sprites): void {
     f.head(face2, 11, 12, false);
     o.set(`ret_${k}`, face2.scale(2));
   }
+  // ---- fusão: metade da cabeça de cada um, corpo de monitores, cabos e laudos
+  const half = (f: Figure): Pix => { const q = new Pix(44, 42); f.head(q, 21, 24, true); return q; };
+  const ga = half(FIGURES.gaucho), ex = half(FIGURES.exigente), mixed = new Pix(44, 42);
+  for (let y = 0; y < 42; y++) for (let x = 0; x < 44; x++) { const c = (x < 23 ? ga : ex).get(x, y); if (c >= 0) mixed.set(x, y, c); }
+  mixed.rect(22, 27, 10, 2, 'h').line(23, 6, 22, 22, 'k').line(22, 22, 24, 34, 'k').outline();
+  o.set('sup_cabeca', mixed.scale(2));
+  const sf = new Pix(24, 24).rect(0, 0, 24, 24, 'R');
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const c = mixed.get(x + 10, y + 12); if (c >= 0) sf.set(x, y, c); }
+  o.set('ret_supremo', sf.scale(2));
+  const mon = (k: number): Pix => { const q = new Pix(54, 46).box(1, 1, 52, 38, 'm', 'g', 'k').rect(5, 5, 44, 30, k ? 'r' : 'M').rect(20, 39, 14, 5, 'G'); if (k) q.rect(25, 9, 5, 13, 'w').rect(25, 25, 5, 5, 'w').rect(5, 5, 44, 2, 'y').rect(5, 33, 44, 2, 'y'); else for (let i = 0; i < 5; i++) q.rect(9, 10 + i * 5, 14 + ((i * 11) % 20), 1, 'm'); return q.outline(); };
+  o.set('sup_mon0', mon(0)); o.set('sup_mon1', mon(1));
+  const body = new Pix(190, 176);
+  body.ellipse(95, 118, 80, 60, 'M').ellipse(92, 84, 66, 50, 'J').rect(18, 130, 154, 46, 'M').ellipse(60, 176, 44, 26, 'k').ellipse(140, 176, 44, 26, 'k');
+  // pilhas de papel e monitores velhos encaixados no corpo
+  for (let i = 0; i < 16; i++) { const x = 24 + ((i * 53) % 128), y = 44 + ((i * 37) % 112); if (i % 3) { for (let j = 0; j < 5; j++) body.rect(x + (j % 2), y + j * 3, 26, 2, j % 2 ? 'l' : 'w'); } else body.box(x, y, 34, 24, 'G', 'g', 'k').rect(x + 3, y + 3, 28, 16, 'V').rect(x + 6, y + 7, 12, 1, 'c').rect(x + 6, y + 11, 18, 1, 'p'); }
+  for (let i = 0; i < 9; i++) for (let t = 0; t <= 160; t++) { const a = t / 160, x0 = 20 + i * 18, x1 = 160 - i * 14; body.rect(x0 + (x1 - x0) * a, 50 + i * 6 + Math.sin(a * Math.PI) * (40 + i * 7), 3, 3, ['r', 'b', 'y', 'n', 'k'][i % 5]); }
+  body.rect(40, 34, 110, 12, 'r').line(80, 44, 96, 70, 'r', 6).line(110, 44, 96, 70, 'R', 6); // o lenço
+  o.set('sup_corpo', body.outline());
+  const fist = new Pix(56, 190);
+  for (let y = 0; y < 146; y += 9) fist.rect(18 + Math.round(Math.sin(y * 0.09) * 3), y, 20, 8, y % 18 ? 'J' : 'j').rect(20 + Math.round(Math.sin(y * 0.09) * 3), y + 1, 3, 6, 'r');
+  fist.box(4, 144, 48, 42, 'G', 'g', 'm').rect(8, 148, 40, 18, 'V').rect(12, 152, 20, 2, 'c').rect(12, 157, 12, 2, 'p');
+  for (let i = 0; i < 4; i++) fist.box(5 + i * 12, 170, 11, 18, 's', 'w', 'S');
+  o.set('sup_punho', fist.outline());
+  const palm = new Pix(58, 30).ellipse(20, 15, 17, 12, 's').ellipse(18, 18, 14, 9, 'S').box(1, 5, 16, 20, 'G', 'g', 'm').rect(4, 8, 9, 6, 'V');
+  for (let i = 0; i < 4; i++) palm.rect(32, 4 + i * 6, 22 - Math.abs(i - 1) * 3, 5, 's').rect(50 - Math.abs(i - 1) * 3, 4 + i * 6, 4, 4, 'r');
+  o.set('sup_palma', palm.outline());
+  o.set('sup_torre', new Pix(34, 22).box(2, 5, 20, 14, 'l', 'w', 'g').rect(20, 8, 12, 6, 'm').rect(30, 7, 3, 8, 'r').rect(5, 8, 10, 4, 'k').rect(6, 9, 3, 2, 'r').outline());
+  for (const k of [0, 1]) o.set(`sup_nucleo${k}`, new Pix(60, 60).ellipse(30, 30, 28, 28, k ? 'p' : 'P').ellipse(30, 30, 24, 24, 'M').ellipse(30, 30, k ? 21 : 19, k ? 21 : 19, k ? 'y' : 'o').rect(16, 21, 28, 18, 'w').rect(16, 21, 28, 4, 'r').rect(19, 28, 16, 1, 'k').rect(19, 31, 20, 1, 'k').rect(19, 34, 10, 1, 'k').ellipse(16, 30, 2, 2, k ? 'y' : 'o').ellipse(44, 30, 2, 2, k ? 'y' : 'o').outline());
+
   const looks = [{ ...LOOKS.perg, shirt: 'c', shade: 'C', pants: 'G', pantsShade: 'm', short: false }, { ...LOOKS.mex, shirt: 'o', shade: 'Y', pants: 'j', pantsShade: 'J' }];
   looks.forEach((l, n) => {
     const arm = { front: [6, 1] as [number, number], back: [-4, 6] as [number, number], extra: (p: Pix, x: number, y: number): void => { p.rect(x + 5, y - 3, 5, 6, 'w').rect(x + 6, y - 1, 3, 1, 'r'); } };

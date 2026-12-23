@@ -40,7 +40,9 @@ const COLORS: Record<Debris, number[]> = {
 };
 
 /** retry = nova tentativa na mesma luta: apresentação curta. */
-export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean; retry?: boolean }
+export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean; retry?: boolean;
+  /** Forma em que o chefe começa. */
+  form?: number }
 
 export class World {
   tick = 0;
@@ -51,7 +53,7 @@ export class World {
   readonly grid;
   readonly players: Player[];
   readonly shots = new Pool(96, () => new Bullet());
-  readonly foeShots = new Pool(160, () => new Bullet());
+  readonly foeShots = new Pool(260, () => new Bullet());
   readonly enemies = new Pool(48, () => new Enemy());
   readonly items = new Pool(8, () => new Item());
   readonly particles = new Pool(420, () => new Particle());
@@ -72,6 +74,10 @@ export class World {
   /** Tempo restante em passos; -1 = fase sem prazo. */
   time = -1;
   shakeAmt = 0;
+  /** Luta aérea: sem chão e com asas que não acabam. */
+  sky = false;
+  /** Câmera lenta: passos que faltam. Quem desacelera o relógio é a cena; a simulação não muda. */
+  slowT = 0;
   arena: { left: number; total: number } | null = null;
   radio: (RadioLine & { t: number }) | null = null;
   readonly sounds: string[] = [];
@@ -129,6 +135,7 @@ export class World {
     const inv = this.bugs.on('invertido');
     this.tick++;
     this.run.stats.steps++;
+    if (this.slowT > 0) this.slowT--;
     if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - 0.35);
     for (const p of this.props) p.step(this);
     for (const p of this.players) {
@@ -472,6 +479,7 @@ export class World {
     this.checkpoint = this.level.checkpoints.length - 1;
     this.armed = this.players[0].s.weapon;
     this.boss = makeBoss(b.id, this, b.x, b.y);
+    if (this.o.form) this.boss.startAt(this.o.form, this);
     this.sfx('alerta');
   }
 
@@ -536,6 +544,7 @@ export class World {
       this.state = 'clear';
       this.clearT = 0;
       this.hitstop = 14;
+      if (b.finale) this.slowT = 60;
       this.bugs.end(this);
       this.foeShots.clear();
       for (const e of this.enemies.items) if (e.active && e.def.debris) this.killEnemy(e);

@@ -1,6 +1,6 @@
 export type WeaponId = 'G' | 'M' | 'S' | 'L' | 'F';
 export type ItemId = WeaponId | 'R' | 'V' | 'C' | 'E' | 'A'; // R limpa a tela, V é o crachá; C, E e A são os energéticos
-export type Who = 'teo' | 'duda' | 'kaua' | 'mae' | 'valdemar' | 'prazo' | 'cliente' | 'urgencia' | 'minutinho' | 'clicador' | 'gestora' | 'gaucho' | 'exigente';
+export type Who = 'teo' | 'duda' | 'kaua' | 'mae' | 'valdemar' | 'prazo' | 'cliente' | 'urgencia' | 'minutinho' | 'clicador' | 'gestora' | 'gaucho' | 'exigente' | 'supremo';
 
 /** Estado dos comandos em um passo. x e y valem -1, 0 ou 1 (y positivo = baixo). */
 export interface Input {

@@ -26,6 +26,8 @@ export const SONGS = {
     lead: ['5.5.a.a.7.5.4.3.', '4...3...1.......', '4.4.6.6.a.6.5.4.', '5...4...3.......', 'a.a.c.c.b.a.7.5.', '7...5...a.......', '5.7.b.d.c.b.a.7.', 'a.7.5.4.2...5...'], duty: 0.25 },
   exigente: { bpm: 166, root: 54, scale: 'frigio', chords: '12121672', bass: '1.1.1.1.5.5.a.a.', drums: 'kks.kks.kks.ksss', arp: true,
     lead: ['1.1.2.1.5...4...', '2.2.3.2.6...5...', '1.1.2.1.a...7...', '6.5.4.3.2.......', 'a.a.b.a.c...b...', '6.6.a.6.b...a...', '7.7.b.7.d...c...', 'b.a.6.5.4.3.2.1.'], duty: 0.5 },
+  supremo: { bpm: 196, root: 52, scale: 'frigio', chords: '11216721', bass: '1.1a1.1a5.5a7.7a', drums: 'k.kskkks.kksksss', arp: true,
+    lead: ['5.5.a.a.7.5.4.3.', '2.2.3.2.6...5...', 'a.a.c.c.b.a.7.5.', '1.1.2.1.a...7...', 'e.e.d.c.b.c.d...', 'c.b.a.7.6.5.4.2.', '5.7.b.d.e.d.c.b.', 'a.7.5.2.1.......'], duty: 0.25 },
   cena: { bpm: 92, root: 57, scale: 'menor', chords: '1465', bass: '1.......5.......', drums: '....h.......h...', arp: true,
     lead: ['5.......3...4...', '6.......4.......', 'a.....7.6...5...', '5...............'], duty: 0.5 },
   creditos: { bpm: 128, root: 60, scale: 'maior', chords: '15641545', bass: '1..1a..15..5a.1.', drums: 'k.h.s.h.k.hks.hh', arp: true,

@@ -6,7 +6,7 @@ import { fase2 } from './fase2';
 import { fase3 } from './fase3';
 import { fase4 } from './fase4';
 import { fase5 } from './fase5';
-import { exigente, gaucho } from './supremos';
+import { exigente, gaucho, supremo } from './supremos';
 
 /** Ordem da campanha. `tag` é o nome curto no menu; as músicas ficam aqui, e não na cena. */
 export interface Stage extends LevelData { tag: string; song: SongId; bossSong: SongId;
@@ -22,6 +22,7 @@ export const LEVELS: Stage[] = [
   { ...fase5, tag: 'FASE 5', song: 'fase5', bossSong: 'final' },
   { ...gaucho, tag: 'ULTIMATE 1', song: 'fase5', bossSong: 'gaucho', final: true },
   { ...exigente, tag: 'ULTIMATE 2', song: 'fase5', bossSong: 'exigente', final: true },
+  { ...supremo, tag: 'CHAMADO SUPREMO', song: 'fase5', bossSong: 'supremo', final: true },
 ];
 /** Primeira e última fase do capítulo dos clientes, que também formam o modo Chefes. */
 export const CLIENTS: readonly [first: number, last: number] = [4, 7];

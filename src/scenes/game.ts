@@ -3,6 +3,7 @@ import { ensureTheme } from '../art/atlas';
 import { TILES } from '../art/scenery';
 import { audio } from '../audio/audio';
 import { LEVELS } from '../data/levels';
+import { SUPREMOS } from '../data/supremos';
 import { input } from '../input/input';
 import { persist, save } from '../save';
 import type { Boss } from '../sim/bosses';
@@ -134,7 +135,7 @@ export class GameScene extends Phaser.Scene {
    */
   private advance(delta: number): void {
     // Depois de uma travada longa, perde tempo em vez de simular dezenas de passos de uma vez.
-    this.acc += Math.min(delta, 100);
+    this.acc += Math.min(delta, 100) * (this.world.slowT > 0 ? 0.3 : 1); // golpe final em câmera lenta
     if (input.pausePressed()) { this.pause(); return; }
     while (this.acc >= STEP_MS) {
       this.acc -= STEP_MS;
@@ -151,7 +152,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     for (const s of w.sounds) audio.sfx(s);
     w.sounds.length = 0;
-    audio.tempo(w.bugs.on('travado') ? 0.5 : w.players[0].buff === 'monstro' ? 1.25 : 1);
+    audio.tempo(w.bugs.on('travado') || w.slowT > 0 ? 0.5 : w.players[0].buff === 'monstro' ? 1.25 : 1);
     if (w.state === 'boss') audio.play(LEVELS[this.data_.level].bossSong);
     else if (w.state === 'clear' && w.clearT > 170) audio.play(null);
     if (w.grid.version !== this.version) this.paintTiles();
@@ -201,12 +202,14 @@ export class GameScene extends Phaser.Scene {
     for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; p.charge = 100; }
     this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god } } satisfies GameData);
   }
+  /** A fusão volta na forma em que você caiu; na Sexta às 17h59, sempre do começo. */
+  private get retryForm(): number { return this.data_.run.diff.id === 'sexta' ? 1 : this.world.boss?.form ?? 1; }
   /** Lutas finais: volta em menos de 2 segundos, sem cena, sem gastar continue. */
   private retry(): void {
     const r = this.data_.run;
     r.score = this.startScore;
     for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = this.world.armed; p.charge = 100; }
-    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god, retry: true } } satisfies GameData);
+    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god, retry: true, form: this.retryForm } } satisfies GameData);
   }
   private stepOver(delta: number): void {
     const o = this.over!;
@@ -304,10 +307,10 @@ export class GameScene extends Phaser.Scene {
       p.title(d.name, 240, 112, 2, 0xf4f4f0);
       p.text(d.subtitle, 240, 144, 0x9aa0ae);
     }
-    if (w.state === 'clear' && w.clearT > 90) { p.rect(0, 104, 480, 40, 0x181420, 0.8); p.title('CHAMADO ENCERRADO', 240, 112, 2, 0x70e070); }
+    if (w.state === 'clear' && w.clearT > 90) { p.rect(0, 104, 480, 40, 0x181420, 0.8); p.title(w.boss?.finale ? SUPREMOS.supremo.fechado : 'CHAMADO ENCERRADO', 240, 112, 2, 0x70e070); }
     if (this.pauseMenu) this.drawPanelMenu(p, 'EM ESPERA', this.pauseMenu, 'SUA LIGAÇÃO É MUITO IMPORTANTE PARA NÓS');
     if (this.over) {
-      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, LEVELS[this.data_.level].final && w.boss ? 'NÃO GASTA CONTINUE' : r.continues ? 'VOLTA DO ÚLTIMO CHAMADO SALVO' : 'ACABARAM OS CONTINUES');
+      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, LEVELS[this.data_.level].final && w.boss ? `NÃO GASTA CONTINUE${this.retryForm > 1 ? `: VOLTA NA FORMA ${this.retryForm}` : ''}` : r.continues ? 'VOLTA DO ÚLTIMO CHAMADO SALVO' : 'ACABARAM OS CONTINUES');
       this.drawProgress(p, 174);
       p.text(String(Math.max(0, 15 - Math.floor(this.over.t / 1000))), 240, 205, 0xfff27a);
     }

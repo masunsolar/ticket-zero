@@ -15,21 +15,23 @@ export class DebugMenu {
   readonly menu: Menu;
   private stage: number;
   private gun = 0;
+  private form = 1;
   constructor(g: GameScene) {
     this.stage = g.data_.level;
     const go = (boss: boolean): void => {
       const run = g.data_.run;
-      g.scene.restart({ level: this.stage, run, opts: { god: g.world.god, checkpoint: boss ? bossDoor(this.stage) : -1 } });
+      g.scene.restart({ level: this.stage, run, opts: { god: g.world.god, checkpoint: boss ? bossDoor(this.stage) : -1, retry: boss, form: boss ? this.form : 1 } });
     };
     this.menu = new Menu([
-      { label: () => `IR PARA: ${LEVELS[this.stage].tag} (← → TROCA)`, side: d => { this.stage = (this.stage + d + LEVELS.length) % LEVELS.length; }, ok: () => go(false) },
-      { label: () => `IR AO CHEFE: ${compile(LEVELS[this.stage]).boss.id.toUpperCase()}`, ok: () => go(true) },
+      { label: () => `IR PARA: ${LEVELS[this.stage].tag} (← → TROCA)`, side: d => { this.stage = (this.stage + d + LEVELS.length) % LEVELS.length; this.form = 1; }, ok: () => go(false) },
+      { label: () => `IR AO CHEFE: ${compile(LEVELS[this.stage]).boss.id.toUpperCase()}${this.forms > 1 ? `, FORMA ${this.form} (← →)` : ''}`, side: d => { this.form = ((this.form - 1 + d + this.forms) % this.forms) + 1; }, ok: () => go(true) },
       { label: () => `INVENCÍVEL: ${g.world.god ? 'SIM' : 'NÃO'}`, side: () => { g.world.god = !g.world.god; } },
       { label: () => `ITEM: ${NAMES[GUNS[this.gun]] ?? `ARMA ${GUNS[this.gun]}`}`, side: d => { this.gun = (this.gun + d + GUNS.length) % GUNS.length; }, ok: () => { g.world.pickup(g.world.players[0], GUNS[this.gun]); } },
       { label: () => 'CHEFE COM 1 DE VIDA', ok: () => { if (g.world.boss) g.world.boss.hp = 1; } },
       { label: () => 'FECHAR', ok: () => { this.open = false; } },
     ]);
   }
+  private get forms(): number { return ['mae', 'supremo'].includes(LEVELS[this.stage].sections.find(s => s.boss)!.boss!) ? 3 : 1; }
   toggle(): void { this.open = !this.open; }
   draw(p: ScreenPainter): void {
     if (!this.open) return;

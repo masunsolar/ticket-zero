@@ -131,6 +131,12 @@ export class Bot {
     } else for (const e of w.enemies.items) if (e.active && e.shootable && e.x > w.cam.x) consider(e.x, e.y - e.h / 2);
     const dx = tx - p.x, dy = ty - (p.y - 17), dir = Math.sign(dx) || 1;
     i.fire = true;
+    if (w.sky) { // luta aérea: mira com o mouse e mantém distância
+      i.mouse = true; i.mx = tx - w.cam.x; i.my = ty - w.cam.y;
+      i.x = Math.abs(dx) < 110 ? -dir : Math.abs(dx) > 170 ? dir : 0;
+      i.y = Math.abs(dy) > 8 ? Math.sign(dy) : 0;
+      return i;
+    }
     // Alterna quatro táticas simples; alguma delas sempre alcança o alvo.
     switch (Math.floor(t / 90) % 4) {
       case 0: i.x = Math.abs(dx) < 50 ? (t % 90 < 45 ? -dir : t % 90 < 50 ? dir : 0) : Math.abs(dx) > 90 || p.dir !== dir ? dir : 0; break;

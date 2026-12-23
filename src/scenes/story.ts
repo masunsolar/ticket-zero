@@ -8,7 +8,7 @@ import type { Run, Who } from '../sim/types';
 import { wrap } from '../ui/painter';
 import { UiScene } from './base';
 
-export const NAMES: Record<Who, string> = { teo: 'TÉO', duda: 'DUDA (N2)', kaua: 'KAUÃ (ESTAGIÁRIO)', mae: 'IMPRESSORA-MÃE', valdemar: 'SEU VALDEMAR', prazo: 'DR. PRAZO', cliente: 'CLIENTE', urgencia: 'DONA URGÊNCIA', minutinho: 'SEU SÓ-UM-MINUTINHO', clicador: 'DR. CLIQUEI-EM-TUDO', gestora: 'A GESTORA', gaucho: SUPREMOS.gaucho.name, exigente: SUPREMOS.exigente.name };
+export const NAMES: Record<Who, string> = { teo: 'TÉO', duda: 'DUDA (N2)', kaua: 'KAUÃ (ESTAGIÁRIO)', mae: 'IMPRESSORA-MÃE', valdemar: 'SEU VALDEMAR', prazo: 'DR. PRAZO', cliente: 'CLIENTE', urgencia: 'DONA URGÊNCIA', minutinho: 'SEU SÓ-UM-MINUTINHO', clicador: 'DR. CLIQUEI-EM-TUDO', gestora: 'A GESTORA', gaucho: SUPREMOS.gaucho.name, exigente: SUPREMOS.exigente.name, supremo: SUPREMOS.supremo.name };
 /** Letras reveladas por passo na máquina de escrever. */
 const TYPE = 0.6;
 

@@ -73,7 +73,7 @@ export const CUTSCENES: Shot[][] = [
       lines: [['mae', 'ERRO 0X851: TÉCNICO PERSISTENTE.'], ['duda', 'É A ENTRADA DO NÚCLEO. DAQUI PRA FRENTE O RÁDIO CHIA.'], ['teo', 'DUDA, SE EU NÃO VOLTAR... NÃO DEIXA O KAUÃ COM A SENHA DE ADMIN.']] },
   ],
   [
-    { bg: 'nucleo', actors: [{ f: 'mae_boca0', x: 310, y: 176 }, { f: 'teo_f_stand', x: 150, y: 176, n: 2 }], shake: true, sfx: 'chefe', end: true,
+    { bg: 'nucleo', actors: [{ f: 'mae_boca0', x: 310, y: 176 }, { f: 'teo_f_stand', x: 150, y: 176, n: 2 }], shake: true, sfx: 'chefe',
       lines: [['mae', 'ERRO... ERRO... POR QUE... NÃO TENTOU... LIGAR PARA O SUPORTE?'], ['teo', 'EU SOU O SUPORTE.'], ['teo', '*TIRA DA TOMADA*']] },
     { bg: 'escritorio', title: 'SEXTA-FEIRA, 23H41', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }, { f: 'e_telefone', x: 300, y: 118, n: 2 }], sfx: 'senha', shake: true,
       lines: [['teo', 'ACABOU. SILÊNCIO. NENHUMA IMPRESSORA...'], ['duda', 'TÉO. LINHA 1. ELE NÃO QUIS ABRIR CHAMADO.'], ['duda', 'E TEM UMA SENHORA NA LINHA 2 DIZENDO QUE O SILÊNCIO NÃO FICOU BOM.']] },
@@ -83,10 +83,15 @@ export const CUTSCENES: Shot[][] = [
     closed('gaucho', 'LIGAÇÃO ENCERRADA', SUPREMOS.gaucho.derrota, 'pampa'),
     ask('exigente', SUPREMOS.exigente.ticket, 'd_estante', SUPREMOS.exigente.entrada, 'reparticao'),
   ],
-  [ // final
+  [
     closed('exigente', 'AJUSTE ENTREGUE', SUPREMOS.exigente.derrota, 'reparticao'),
+    { bg: 'infinito', title: 'CHAMADO REABERTO', sfx: 'alerta', actors: [{ f: 'gaucho_ergue', x: 120, y: 176, n: 2, walk: 0.3 }, { f: 'exigente_aponta', x: 370, y: 176, n: 2, flip: true, walk: -0.3 }], lines: SUPREMOS.supremo.entrada },
+    { bg: 'infinito', title: SUPREMOS.supremo.ticket, sfx: 'rugido', shake: true, actors: [{ f: 'sup_corpo', x: 340, y: 176 }, { f: 'sup_cabeca', x: 340, y: 62, flip: true }, { f: 'sup_mon1', x: 310, y: 130 }, { f: 'sup_mon0', x: 360, y: 150 }, { f: 'teo_f_stand', x: 110, y: 176, n: 2 }], lines: SUPREMOS.supremo.fusao },
+  ],
+  [ // final
+    { bg: 'infinito', title: SUPREMOS.supremo.fechado, sfx: 'chefe', shake: true, end: true, actors: [{ f: 'sup_nucleo0', x: 320, y: 170, n: 2 }, { f: 'sup_cabeca', x: 330, y: 80, flip: true }, { f: 'teo_calmo', x: 130, y: 176, n: 2 }], lines: SUPREMOS.supremo.derrota },
     { bg: 'escritorio', title: 'SEXTA-FEIRA, 23H58', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }, { f: 'duda_calmo', x: 360, y: 176, n: 2, flip: true }],
-      lines: [['duda', '851 CHAMADOS FECHADOS. NADA MAL PRA QUEM IA SAIR ÀS SEIS.'], ['kaua', 'EU AJUDEI!'], ['teo', 'FALTA UM. "IMPRESSORA NÃO IMPRIME". RESOLVIDO. FECHAR TICKET.']] },
+      lines: [['duda', '854 CHAMADOS FECHADOS. NADA MAL PRA QUEM IA SAIR ÀS SEIS.'], ['kaua', 'EU AJUDEI!'], ['teo', 'FALTA UM. "IMPRESSORA NÃO IMPRIME". RESOLVIDO. FECHAR TICKET.']] },
     { bg: 'escritorio', title: 'TICKET #000 FECHADO', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_calmo', x: 180, y: 176, n: 2 }], sfx: 'liberado',
       lines: [['teo', '...PAZ.']] },
     { bg: 'escritorio', title: 'TICKET #000 REABERTO PELO CLIENTE', actors: [{ f: 'd_mesa', x: 260, y: 176, n: 2 }, { f: 'teo_dead', x: 180, y: 176, n: 2 }, { f: 'urg_r0', x: 380, y: 176, n: 2, flip: true, anim: 'urg_r', walk: -0.2 }], sfx: 'erro', shake: true,

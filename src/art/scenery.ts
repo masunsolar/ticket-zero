@@ -10,6 +10,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   nucleo: { top: 0x7a3a8a, topHi: 0xe050a0, body: 0x2a1c40, bodyLo: 0x1c1230, plat: 0xb8b0c8, platLo: 0x6a6084, sky: [0x140c24, 0x3a1a4a], wall: 0x2a1840, line: 0x1c1030, accent: 0x18c0e0 },
   pampa: { top: 0x8a5a30, topHi: 0xd09050, body: 0x4a3428, bodyLo: 0x36261e, plat: 0xa07040, platLo: 0x603c22, sky: [0x3a2850, 0xe08048], wall: 0x5a3a34, line: 0x442a28, accent: 0xf0c050 },
   reparticao: { top: 0x6a7a50, topHi: 0xa8b880, body: 0x4a4a3c, bodyLo: 0x36362c, plat: 0xb0a888, platLo: 0x6a6450, sky: [0x34382e, 0x787a5c], wall: 0x7a7860, line: 0x5e5c48, accent: 0xe04848 },
+  infinito: { top: 0x982838, topHi: 0xff7070, body: 0x2a1828, bodyLo: 0x1c0f1c, plat: 0xd8c0a0, platLo: 0x806050, sky: [0x100818, 0x4a1430], wall: 0x2e1226, line: 0x1c0a18, accent: 0xf0d020 },
   laboratorio: { top: 0x3a9a90, topHi: 0x90e0d0, body: 0x3a5058, bodyLo: 0x2c3e46, plat: 0xb8c8cc, platLo: 0x6a8088, sky: [0x24404a, 0x5a8a8c], wall: 0x587c80, line: 0x48686e, accent: 0xf0d020 },
 };
 
@@ -92,6 +93,12 @@ export function farLayer(id: ThemeId): Pix {
       p.rect(x + 3, 24, 54, 246, dark);
       for (let y = 30; y < 260; y += 30) { p.rect(x + 7, y, 46, 25, mix(mid, dark, 0.35)).rect(x + 7, y, 46, 1, mid).rect(x + 23, y + 9, 14, 3, dark); if (rnd(x + y * 3) > 0.6) p.rect(x + 11, y - 4, 34, 5, 0xc8c4a8).rect(x + 15, y - 6, 26, 3, 0xa8a488); }
     }
+  } else if (id === 'infinito') {
+    // tickets a perder de vista, sumindo na escuridão
+    for (let i = 0; i < 90; i++) {
+      const k = rnd(i * 5) , w = 18 + k * 30, x = rnd(i) * (480 - w), y = rnd(i * 3) * 250, c = mix(dark, 0xd8c0a0, 0.03 + k * 0.1);
+      p.rect(x, y, w, w * 0.55, c).rect(x, y, w, 3, mix(c, 0xe04848, 0.2)).rect(x + 4, y + w * 0.25, w * 0.6, 1, dark).rect(x + 4, y + w * 0.4, w * 0.4, 1, dark);
+    }
   } else if (id === 'laboratorio') {
     // prateleiras de frascos atrás de um vidro
     for (let x = 0; x < 480; x += 96) p.rect(x, 0, 5, 270, dark);
@@ -133,6 +140,9 @@ export function nearLayer(id: ThemeId): Pix {
     w(0, 170, 480, 100, t.wall); w(0, 170, 480, 4, mix(t.wall, 0xffffff, 0.25)); w(0, 206, 480, 2, t.line);
     for (let x = 0; x < 480; x += 96) { w(x + 10, 178, 70, 24, 0x2a2a24); w(x + 12, 180, 66, 20, 0x3e3e34); w(x + 22, 187, 30, 2, 0xc8c4a8); w(x + 22, 192, 18, 2, 0xc8c4a8); w(x + 62, 184, 10, 10, 0x982838); }
     for (let x = 60; x < 480; x += 160) { w(x, 0, 2, 18, t.line); w(x - 30, 18, 62, 5, 0xd8dcc8); w(x - 28, 23, 58, 1, 0xfff8d0); }
+  } else if (id === 'infinito') {
+    for (const [x, y0] of [[60, 0], [220, 0], [390, 0]]) for (let y = y0; y < 270; y++) { const s = Math.round(Math.sin((y / 270) * Math.PI * 2 + x) * 14); w(x + s, y, 7, 1, t.wall); w(x + s, y, 2, 1, 0x5a2040); }
+    for (let x = 0; x < 480; x += 16) w(x, 262 - rnd(x) * 26, 16, 40, t.line);
   } else if (id === 'laboratorio') {
     w(0, 168, 480, 102, t.wall); w(0, 168, 480, 3, 0xc8e0e0); w(0, 200, 480, 4, 0x3a9a90);
     for (let x = 0; x < 480; x += 32) { w(x, 171, 1, 99, t.line); w(x, 186 + ((x / 32) % 2) * 34, 32, 1, t.line); }

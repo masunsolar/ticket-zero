@@ -26,7 +26,7 @@ export function parseSave(raw: string | null): Save {
       const v = r[k];
       if (typeof v === 'number' && Number.isFinite(v)) s[k] = Math.max(0, Math.min(max, Math.floor(v)));
     };
-    num('music', 10); num('sfx', 10); num('hiscore', 1e9); num('reached', 10);
+    num('music', 10); num('sfx', 10); num('hiscore', 1e9); num('reached', 11);
     // Antes dos clientes, o índice 4 era a última fase. Quem já tinha chegado lá continua com ela.
     const v = typeof r.version === 'number' ? r.version : 1;
     if (v < 2 && s.reached === 4) s.reached = 8;

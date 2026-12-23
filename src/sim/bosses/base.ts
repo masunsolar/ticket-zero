@@ -22,6 +22,10 @@ export abstract class Boss {
   state = 'espera';
   t = 0;
   stage = 1;
+  /** Forma atual, nos chefes que se transformam. */
+  form = 1;
+  /** Última luta do jogo: o golpe final passa em câmera lenta. */
+  readonly finale: boolean = false;
   readonly stages: number = 2;
   /** Divisões da barra de progresso: estágios ou formas. */
   get parts(): number { return this.stages; }
@@ -51,6 +55,8 @@ export abstract class Boss {
     }
     this.update(w);
   }
+  /** Começa na forma `n`. Só faz sentido em quem tem formas. */
+  startAt(_n: number, _w: World): void { /* maioria tem uma forma só */ }
   intro(_w: World): void { /* maioria dos chefes entra parada */ }
   protected onStage(_w: World): void { /* opcional */ }
   protected abstract update(w: World): void;

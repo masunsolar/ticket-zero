@@ -21,6 +21,10 @@ interface Supremo {
   cries: Record<string, string>;
   entrada: [Who, string][];
   derrota: [Who, string][];
+  /** Só na fusão: a cena em que os dois viram um, o aviso das asas e a faixa da vitória. */
+  fusao?: [Who, string][];
+  asas?: string;
+  fechado?: string;
 }
 
 export const SUPREMOS = {
@@ -74,6 +78,38 @@ export const SUPREMOS = {
       ['exigente', 'TÁ. PODE FECHAR. MAS EU VOU AVALIAR COM TRÊS ESTRELAS.'],
       ['teo', 'DE CINCO?'],
       ['exigente', 'DE DEZ.'],
+    ],
+  },
+  supremo: {
+    name: 'O CHAMADO SUPREMO',
+    quote: 'ATENDE AGORA! E ASSIM NÃO TÁ BOM, TCHÊ!',
+    ticket: 'TICKET INFINITO',
+    credito: 'FECHADO. DE VERDADE',
+    lines: [
+      'LIGA! REFAZ! LIGA! REFAZ! E ANOTA AÍ, QUE EU NÃO VOU REPETIR, TCHÊ!',
+      'TÁ VOANDO? QUEM TE AUTORIZOU A VOAR NO HORÁRIO DE ATENDIMENTO?',
+      'EU REABRO! EU REABRO! EU REABRO DE NOVO, VIVENTE!',
+    ],
+    stages: ['O CHÃO TAMBÉM NÃO FICOU BOM. TIRA TUDO E FAZ DE NOVO!', 'ESSE TICKET NÃO FECHA NUNCA! CORRE, QUE EU TÔ NA TUA COLA, TCHÊ!'],
+    cries: { soco: 'SOCO NA MESA!', torretas: 'ERRO! ERRO! ERRO!', varre: 'TIRA ISSO DAÍ!', sinais: 'ATENDE, TCHÊ!', espiral: 'ANOTA TUDO ISSO!', cortina: 'PASSA PELO VERDE!', raios: 'CAIU O SISTEMA!', anel: 'TODO MUNDO LIGANDO!', grade: 'CERCA DE LASER!', carimbos: 'INDEFERIDO!', cc: 'COM CÓPIA PRA TODOS!' },
+    asas: 'TOURO ALADO: VOE!',
+    fechado: 'TICKET INFINITO FECHADO',
+    entrada: [
+      ['gaucho', 'TU NÃO DESLIGA NA MINHA CARA, GURI! EU LIGUEI DE NOVO!'],
+      ['exigente', 'E EU REABRI. TINHA UMA VÍRGULA ERRADA NA SOLUÇÃO.'],
+      ['gaucho', 'BAH! TU TAMBÉM TÁ RECLAMANDO DESSE GURI?'],
+      ['exigente', 'HÁ HORAS. VAMOS ABRIR UM CHAMADO SÓ?'],
+    ],
+    fusao: [
+      ['supremo', 'ATENDE! REFAZ! ATENDE! REFAZ! TCHÊÊÊ!'],
+      ['duda', 'TÉO... ELES UNIFICARAM O CHAMADO. LITERALMENTE.'],
+      ['teo', 'MIRA NOS MONITORES. ENTENDI.'],
+    ],
+    derrota: [
+      ['supremo', 'ESPERA... FUNCIONOU? ASSIM, DE PRIMEIRA?'],
+      ['teo', 'ERA SÓ TER ABERTO UM CHAMADO.'],
+      ['supremo', 'BAH. FICOU... FICOU BOM.'],
+      ['duda', 'TÉO, ELA DISSE "FICOU BOM". ALGUÉM GRAVOU?'],
     ],
   },
 } satisfies Record<string, Supremo>;

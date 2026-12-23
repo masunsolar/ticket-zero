@@ -20,6 +20,7 @@ export const FOE_SHOTS = {
   guia: { frame: 'e_guia', w: 10, h: 12, g: 0.04, r: 0, splash: 'papel' },
   /** Rosa = dá para rebater com pulo no ar. */
   rosa: { frame: 'e_rosa', w: 10, h: 10, g: 0, r: 0.06, splash: 'rosa', parry: true },
+  laudo2: { frame: 'e_laudo', w: 9, h: 9, g: 0, r: 0.12, splash: 'papel' },
   telefone: { frame: 'e_telefone', w: 11, h: 9, g: 0, r: 0.22, splash: 'faisca' },
   /** Toque do telefone: corre reto, baixo ou alto. */
   sinal: { frame: 'e_sinal', w: 10, h: 10, g: 0, r: 0, splash: 'faisca' },

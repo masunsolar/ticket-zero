@@ -21,7 +21,6 @@ const CODES: Record<string, string> = {
 export class Mae extends Boss {
   readonly name = 'IMPRESSORA-MÃE';
   readonly quote = 'ERRO 0X847: HUMANO DETECTADO. SUBSTITUIR.';
-  form = 1;
   private n = 0;
   private reach = 0;
   private low = false;
@@ -38,6 +37,7 @@ export class Mae extends Boss {
     if (this.hp <= 0 && this.form < 3) { this.morph(w); return; }
     super.tick(w);
   }
+  override startAt(n: number, w: World): void { while (this.form < n) this.morph(w); }
   private morph(w: World): void {
     this.form++;
     this.hp = this.maxHp;
