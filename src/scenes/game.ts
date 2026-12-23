@@ -1,0 +1,328 @@
+import Phaser from 'phaser';
+import { ensureTheme } from '../art/atlas';
+import { TILES } from '../art/scenery';
+import { audio } from '../audio/audio';
+import type { SongId } from '../audio/songs';
+import { LEVELS } from '../data/levels';
+import { input } from '../input/input';
+import { persist, save } from '../save';
+import { STEP_MS, TILE } from '../sim/const';
+import { compile } from '../sim/level';
+import { isSolid, T } from '../sim/physics';
+import type { Input, Run } from '../sim/types';
+import { WEAPONS } from '../sim/weapons';
+import { World, type WorldOpts } from '../sim/world';
+import { ScreenPainter, wrap } from '../ui/painter';
+import { Menu } from './base';
+import { DebugMenu } from './debug';
+import { optionItems } from './menus';
+import { NAMES } from './story';
+
+export interface GameData { level: number; run: Run; opts?: WorldOpts }
+
+export class GameScene extends Phaser.Scene {
+  world!: World;
+  data_!: GameData;
+  /** Robô ou teste automatizado pode assumir os comandos. */
+  static pilot: ((w: World, player: number) => Input) | null = null;
+  private wp!: ScreenPainter;
+  private hud!: ScreenPainter;
+  private far!: Phaser.GameObjects.TileSprite;
+  private near!: Phaser.GameObjects.TileSprite;
+  private acc = 0;
+  private intro = 0;
+  private pauseMenu: Menu | null = null;
+  private over: { menu: Menu; t: number } | null = null;
+  private signs: { x: number; y: number; w: number; lines: string[] }[] = [];
+  private pads = false;
+  private showDebug = false;
+  private debug: DebugMenu | null = null;
+  private map!: Phaser.Tilemaps.Tilemap;
+  private layer!: Phaser.Tilemaps.TilemapLayer;
+  private bossTiles = false;
+
+  constructor() { super('jogo'); }
+
+  create(d: GameData): void {
+    this.data_ = d;
+    const data = LEVELS[d.level], level = compile(data);
+    this.world = new World(level, d.run, d.opts);
+    ensureTheme(this.textures, data.theme);
+    this.far = this.add.tileSprite(0, 0, 480, 270, `far_${data.theme}`).setOrigin(0).setScrollFactor(0);
+    this.near = this.add.tileSprite(0, 0, 480, 270, `near_${data.theme}`).setOrigin(0).setScrollFactor(0);
+    this.buildTiles(data.theme);
+    this.wp = new ScreenPainter(this, 900, 90);
+    this.hud = new ScreenPainter(this, 160, 120, true);
+    this.acc = 0; this.intro = 130; this.pauseMenu = null; this.over = null; this.bossTiles = false;
+    this.makeSigns();
+    this.debug = import.meta.env.DEV ? new DebugMenu(this) : null;
+    if (d.level > save.reached) { save.reached = d.level; persist(); }
+    audio.warm(`fase${d.level + 1}` as SongId, d.level === 4 ? 'final' : 'chefe');
+    audio.play(`fase${d.level + 1}` as SongId);
+    this.cameras.main.fadeIn(250);
+    input.flush();
+    // Aba escondida: pausa sozinho. O ouvinte é global, então precisa sair junto com a cena.
+    const hide = (): void => this.pause();
+    this.game.events.on(Phaser.Core.Events.HIDDEN, hide);
+    this.events.once('shutdown', () => this.game.events.off(Phaser.Core.Events.HIDDEN, hide));
+  }
+
+  private buildTiles(theme: string): void {
+    const g = this.world.grid;
+    this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: g.cols, height: g.rows });
+    const set = this.map.addTilesetImage('t', `tiles_${theme}`, TILE, TILE)!;
+    this.layer = this.map.createBlankLayer('chao', set) as Phaser.Tilemaps.TilemapLayer;
+    this.paintTiles();
+  }
+  /** Escolhe o desenho de cada bloco pelos vizinhos. */
+  private paintTiles(): void {
+    const g = this.world.grid;
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+      const t = g.at(c, r);
+      let i = -1;
+      if (t === T.ONEWAY) i = g.at(c - 1, r) !== t ? TILES.platL : g.at(c + 1, r) !== t ? TILES.platR : TILES.plat;
+      else if (t === T.BELT_L || t === T.BELT_R) i = TILES.belt;
+      else if (t === T.SPIKE) i = TILES.spike;
+      else if (t === T.SOLID) {
+        const open = r > 0 && !isSolid(g.at(c, r - 1));
+        i = !open ? ((c * 7 + r * 13) % 5 === 0 ? TILES.body2 : TILES.body) : !isSolid(g.at(c - 1, r)) ? TILES.topL : !isSolid(g.at(c + 1, r)) ? TILES.topR : TILES.top;
+      }
+      if (i >= 0) this.layer.putTileAt(i, c, r); else this.layer.removeTileAt(c, r);
+    }
+  }
+  private makeSigns(): void {
+    this.pads = input.usingPad;
+    this.signs = this.world.level.signs.map(s => {
+      const lines = input.fill(s.text).split('\n');
+      return { x: s.x, y: s.y, lines, w: Math.max(...lines.map(l => l.length)) * 6 + 12 };
+    });
+  }
+
+  override update(_t: number, delta: number): void {
+    input.poll();
+    if (input.hit('F3')) this.showDebug = !this.showDebug;
+    if (this.debug && input.hit('F2')) this.debug.toggle();
+    if (this.pads !== input.usingPad) this.makeSigns();
+
+    if (this.debug?.open) this.debug.menu.step(input.menu());
+    else if (this.pauseMenu) this.stepPause();
+    else if (this.over) this.stepOver(delta);
+    else this.advance(delta);
+    if (!this.scene.isActive()) return; // o passo acima pode ter trocado de cena
+    this.render_();
+  }
+
+  /**
+   * Passo fixo com acumulador: o tempo real que passou é gasto em fatias de 1/60 s. O resto vira
+   * `alpha`, e o desenho mistura a posição anterior com a atual. Assim a velocidade é a mesma em
+   * qualquer monitor e o movimento continua liso em 120/144 Hz.
+   */
+  private advance(delta: number): void {
+    // Depois de uma travada longa, perde tempo em vez de simular dezenas de passos de uma vez.
+    this.acc += Math.min(delta, 100);
+    if (input.pausePressed()) { this.pause(); return; }
+    while (this.acc >= STEP_MS) {
+      this.acc -= STEP_MS;
+      this.wp.t++;
+      if (this.intro > 0) this.intro--;
+      const pilot = GameScene.pilot;
+      this.world.step(this.world.players.map((_, i) => (pilot ? pilot(this.world, i) : input.read(i))));
+      input.endStep();
+      if (this.afterStep()) return;
+    }
+  }
+  /** true = a cena vai mudar; pare de simular. */
+  private afterStep(): boolean {
+    const w = this.world;
+    for (const s of w.sounds) audio.sfx(s);
+    w.sounds.length = 0;
+    if (w.state === 'boss') audio.play(this.data_.level === 4 ? 'final' : 'chefe');
+    else if (w.state === 'clear' && w.clearT > 170) audio.play(null);
+    if (!this.bossTiles && (w.state === 'boss')) { this.bossTiles = true; this.paintTiles(); }
+    if (w.boss && this.data_.level === 4 && w.state === 'boss' && w.grid.at(w.boss.bx / TILE, 14) === T.BELT_L && this.layer.getTileAt(w.boss.bx / TILE, 14)?.index !== TILES.belt) this.paintTiles();
+    if (w.state === 'clear' && w.clearT > 230) {
+      // Quem caiu em co-op volta na próxima fase com uma vida.
+      for (const p of w.run.players) if (p.lives <= 0) p.lives = 1;
+      this.scene.start('cena', { n: this.data_.level + 1, run: this.data_.run });
+      return true;
+    }
+    if (w.state === 'over') { this.openOver(); return true; }
+    return false;
+  }
+
+  private pause(): void {
+    if (this.pauseMenu || this.over || this.world.state === 'clear') return;
+    audio.sfx('ok');
+    audio.duck(true);
+    this.pauseMenu = new Menu([
+      { label: () => 'CONTINUAR', ok: () => this.unpause() },
+      ...optionItems(),
+      { label: () => 'SAIR PARA O TÍTULO', ok: () => { this.record(); audio.duck(false); this.scene.start('titulo'); } },
+    ]);
+    input.flush();
+  }
+  private unpause(): void { this.pauseMenu = null; audio.duck(false); input.flush(); this.acc = 0; }
+  private stepPause(): void {
+    const m = input.menu();
+    if (m.back) { this.unpause(); return; }
+    this.pauseMenu!.step(m);
+  }
+
+  private record(): void { if (this.data_.run.score > save.hiscore) { save.hiscore = this.data_.run.score; persist(); } }
+  private openOver(): void {
+    const r = this.data_.run;
+    this.record();
+    audio.play('fim');
+    const quit = { label: (): string => 'IR PARA CASA', ok: (): void => { this.scene.start('titulo'); } };
+    this.over = { t: 0, menu: new Menu(r.continues > 0 ? [{ label: () => `REABRIR CHAMADO (${r.continues})`, ok: () => this.useContinue() }, quit] : [quit]) };
+    input.flush();
+  }
+  private useContinue(): void {
+    const r = this.data_.run;
+    r.continues--;
+    r.stats.continues++;
+    r.score = 0;
+    for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; }
+    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god } } satisfies GameData);
+  }
+  private stepOver(delta: number): void {
+    const o = this.over!;
+    o.t += delta;
+    const m = input.menu();
+    if (o.t > 600) o.menu.step(m); // evita confirmar sem querer com o botão de tiro
+    else return;
+    if (o.t > 15_000) this.scene.start('titulo');
+  }
+
+  // ------------------------------------------------------------------ desenho
+
+  private render_(): void {
+    const w = this.world, p = this.wp, frozen = this.pauseMenu || this.over || this.debug?.open;
+    p.alpha = frozen ? 1 : this.acc / STEP_MS;
+    const k = p.alpha, c = w.cam;
+    let cx = Math.round(c.px + (c.x - c.px) * k), cy = Math.round(c.py + (c.y - c.py) * k);
+    this.far.setTilePosition(Math.round(cx * 0.15), 0);
+    this.near.setTilePosition(Math.round(cx * 0.45), w.vertical ? Math.round(cy * 0.45) : 0);
+    if (w.vertical) this.far.tilePositionY = Math.round(cy * 0.15);
+    if (save.shake && w.shakeAmt > 0 && !frozen) {
+      cx += Math.round((Math.random() - 0.5) * w.shakeAmt);
+      cy += Math.round((Math.random() - 0.5) * w.shakeAmt);
+    }
+    this.cameras.main.setScroll(cx, cy);
+    p.begin();
+    this.drawBelts(cx, cy);
+    for (const s of this.signs) {
+      if (Math.abs(s.x - cx - 240) > 330 || Math.abs(s.y - cy - 135) > 200) continue;
+      p.panel(s.x - s.w / 2, s.y - 9, s.w, s.lines.length * 12 + 6, 0x24403a);
+      s.lines.forEach((l, i) => p.text(l, s.x, s.y + i * 12, 0xc8f0d0));
+    }
+    w.draw(p);
+    if (this.showDebug) this.drawBoxes();
+    p.end();
+    this.drawHud();
+  }
+  private drawBelts(cx: number, cy: number): void {
+    const g = this.world.grid, dir = Math.sign(this.world.belt);
+    const c0 = Math.floor(cx / TILE), r0 = Math.floor(cy / TILE);
+    for (let r = r0; r <= r0 + 17; r++) for (let c = c0; c <= c0 + 30; c++) {
+      const t = g.at(c, r);
+      if (t !== T.BELT_L && t !== T.BELT_R) continue;
+      const right = (t === T.BELT_R ? 1 : -1) * dir > 0;
+      this.wp.sprite(Math.floor(this.wp.t / 5) % 2 ? 'belt1' : 'belt0', c * TILE + 8, r * TILE + 5, !right);
+    }
+  }
+  private drawBoxes(): void {
+    const w = this.world, p = this.wp;
+    const b = (o: { x: number; y: number; w: number; h: number }, c: number): void => p.rect(o.x - o.w / 2, o.y - o.h, o.w, o.h, c, 0.4);
+    for (const pl of w.players) { b(pl, 0x3a7bd5); b(pl.hurt, 0x50ff70); }
+    for (const e of w.enemies.items) if (e.active) b(e, e.touch ? 0xff4040 : 0xf0d020);
+    for (const s of w.shots.items) if (s.active) p.rect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h, 0x50ff70, 0.6);
+    for (const s of w.foeShots.items) if (s.active) p.rect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h, 0xff4040, 0.6);
+    for (const h of w.boss?.boxes ?? []) if (h.on) b(h, h.weak ? 0xffb030 : 0x9aa0ae);
+  }
+
+  private drawHud(): void {
+    const p = this.hud, w = this.world, r = this.data_.run;
+    p.t = this.wp.t;
+    p.begin();
+    p.rect(0, 0, 480, 17, 0x181420, 0.75);
+    r.players.forEach((s, i) => {
+      const x = i ? 372 : 4;
+      if (i) p.sprite('ui_vida', x + 6, 8, false, false, s.lives ? 1 : 0.4); else p.sprite('ui_vida', x + 6, 8);
+      p.left(`X${s.lives}`, x + 14, 2, s.lives > 1 ? 0xf4f4f0 : 0xff7070);
+      p.left(r.players.length > 1 ? s.weapon : WEAPONS[s.weapon].name, x + 36, 2, 0xfff27a);
+    });
+    p.text(String(r.score).padStart(7, '0'), 240, 7);
+    if (r.players.length === 1) p.left(`REC ${Math.max(save.hiscore, r.score)}`, 400, 2, 0x9aa0ae);
+    if (w.time >= 0 && w.state === 'play') {
+      const s = Math.ceil(w.time / 60), hot = s <= 20;
+      p.sprite('p_relogio', 300, 9);
+      p.left(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 312, 2, hot && p.t % 30 < 15 ? 0xff5050 : 0xf4f4f0);
+    }
+    if (w.arena) {
+      p.panel(180, 24, 120, 26, 0x181420);
+      p.text('ATENDA A FILA', 240, 32, 0xff7070);
+      p.text(`SENHAS: ${w.arena.left}`, 240, 43, 0xfff27a);
+    }
+    if (w.radio) this.drawRadio(p);
+    this.drawBossBar(p);
+    if (this.intro > 0 && w.checkpoint < 0) {
+      const a = Math.min(1, this.intro / 25), d = w.level.data;
+      p.rect(0, 96, 480, 58, 0x181420, 0.85 * a);
+      p.text(`FASE ${this.data_.level + 1}`, 240, 106, 0xf0a050);
+      p.title(d.name, 240, 112, 2, 0xf4f4f0);
+      p.text(d.subtitle, 240, 144, 0x9aa0ae);
+    }
+    if (w.state === 'clear' && w.clearT > 90) { p.rect(0, 104, 480, 40, 0x181420, 0.8); p.title('CHAMADO ENCERRADO', 240, 112, 2, 0x70e070); }
+    if (this.pauseMenu) this.drawPanelMenu(p, 'EM ESPERA', this.pauseMenu, 'SUA LIGAÇÃO É MUITO IMPORTANTE PARA NÓS');
+    if (this.over) {
+      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, r.continues ? 'VOLTA DO ÚLTIMO CHAMADO SALVO' : 'ACABARAM OS CONTINUES');
+      p.text(String(Math.max(0, 15 - Math.floor(this.over.t / 1000))), 240, 205, 0xfff27a);
+    }
+    if (this.showDebug) {
+      const n = w.shots.count() + w.foeShots.count();
+      p.rect(2, 20, 150, 62, 0x000000, 0.7);
+      p.left(`FPS ${this.game.loop.actualFps.toFixed(0)}  PASSO ${w.tick}`, 5, 22, 0x70e070);
+      p.left(`OBJETOS ${w.liveObjects()}  TIROS ${n}`, 5, 34, 0x70e070);
+      p.left(`INIMIGOS ${w.enemies.count()}  IMGS ${this.wp.used}`, 5, 46, 0x70e070);
+      p.left(`PARTÍCULAS ${w.particles.count()}`, 5, 58, 0x70e070);
+      p.left(`X ${(w.players[0].x / TILE).toFixed(1)} Y ${(w.players[0].y / TILE).toFixed(1)}`, 5, 70, 0x70e070);
+    }
+    this.debug?.draw(p);
+    p.end();
+  }
+  private drawPanelMenu(p: ScreenPainter, title: string, menu: Menu, sub: string): void {
+    p.rect(0, 0, 480, 270, 0x181420, 0.6);
+    p.panel(100, 56, 280, 160);
+    p.title(title, 240, 64, 2, 0xf4f4f0);
+    p.text(sub, 240, 96, 0x9aa0ae);
+    menu.draw(p, 240, 116, 18);
+  }
+  private drawRadio(p: ScreenPainter): void {
+    const r = this.world.radio!, total = 90 + r.text.length * 3, shown = Math.floor((total - r.t) * 0.8);
+    // Fica no rodapé, onde só há chão: não esconde inimigos.
+    const y = 222;
+    p.panel(90, y, 330, 48, 0x181420);
+    p.sprite(`ret_${r.who}`, 115, y + 24);
+    p.left(NAMES[r.who], 146, y + 2, 0xf0a050);
+    wrap(r.text, 44).reduce((left, l, i) => { if (left > 0) p.left(l.slice(0, left), 146, y + 13 + i * 11); return left - l.length - 1; }, shown);
+  }
+  private drawBossBar(p: ScreenPainter): void {
+    const w = this.world, b = w.boss;
+    if (!b) return;
+    if (w.bossIntro > 0) {
+      const t = 150 - w.bossIntro;
+      if (t < 60) { if (t % 20 < 12) { p.rect(0, 100, 480, 36, 0x982838, 0.85); p.title('ALERTA', 240, 106, 2, 0xffffff); } return; }
+      p.rect(0, 92, 480, 50, 0x181420, 0.88);
+      p.title(b.name, 240, 98, 2, 0xff7070);
+      p.text(b.quote, 240, 132);
+      return;
+    }
+    if (w.state !== 'boss') return;
+    p.left(b.name, 120, 18, 0xf4f4f0);
+    p.rect(119, 30, 242, 7, 0x181420);
+    p.rect(120, 31, 240, 5, 0x4a4460);
+    p.rect(120, 31, 240 * Math.max(0, b.hp / b.maxHp), 5, b.stage === 2 ? 0xff5050 : 0xf08a30);
+    p.rect(240, 31, 1, 5, 0x181420);
+  }
+}

@@ -1,0 +1,172 @@
+import { audio } from '../audio/audio';
+import { DIFFICULTIES, newRun } from '../data/difficulty';
+import { LEVELS } from '../data/levels';
+import { ACTION_NAMES, ACTIONS, input, keyLabel, padLabel, type Action } from '../input/input';
+import { Konami } from '../input/konami';
+import { persist, save } from '../save';
+import { bar, Menu, UiScene, type MenuItem } from './base';
+
+/** Volume e tremor: os mesmos itens aparecem nas opções e na pausa. */
+export function optionItems(): MenuItem[] {
+  const vol = (k: 'music' | 'sfx') => (d: number): void => {
+    save[k] = Math.max(0, Math.min(10, save[k] + d));
+    audio.volumes(); persist();
+    if (k === 'sfx') audio.sfx('item');
+  };
+  const shake = (): void => { save.shake = !save.shake; persist(); };
+  return [
+    { label: () => `MÚSICA  ${bar(save.music)}`, side: vol('music'), hint: '← → AJUSTA' },
+    { label: () => `EFEITOS ${bar(save.sfx)}`, side: vol('sfx'), hint: '← → AJUSTA' },
+    { label: () => `TREMOR DE TELA: ${save.shake ? 'LIGADO' : 'DESLIGADO'}`, side: shake },
+  ];
+}
+
+export class TitleScene extends UiScene {
+  private menu!: Menu;
+  private readonly code = new Konami();
+  private konami = false;
+  private coop = false;
+  private flash = 0;
+  private stage = 0;
+  constructor() { super('titulo'); }
+
+  create(): void {
+    this.setup('escritorio');
+    this.konami = false;
+    this.code.at = 0;
+    this.stage = 0;
+    this.main();
+    audio.play('titulo');
+  }
+  private main(): void {
+    const coop = (): void => { this.coop = !this.coop; };
+    this.menu = new Menu([
+      { label: () => 'ABRIR CHAMADO', ok: () => this.levels() },
+      { label: () => `JOGADORES: ${this.coop ? '2 (TÉO E DUDA)' : '1'}`, side: coop },
+      { label: () => 'OPÇÕES', ok: () => this.scene.start('opcoes') },
+      { label: () => 'CONTROLES', ok: () => this.scene.start('controles') },
+    ]);
+  }
+  private levels(): void {
+    if (save.reached === 0) { this.difficulty(); return; }
+    this.stage = 0;
+    const pick = (d: number): void => { this.stage = (this.stage + d + save.reached + 1) % (save.reached + 1); };
+    this.menu = new Menu([
+      { label: () => `FASE ${this.stage + 1}: ${LEVELS[this.stage].name}`, side: pick, ok: () => this.difficulty(), hint: '← → ESCOLHE A FASE' },
+      { label: () => 'VOLTAR', ok: () => this.main() },
+    ]);
+  }
+  private difficulty(): void {
+    this.menu = new Menu([
+      ...DIFFICULTIES.map(d => ({ label: () => d.name, hint: d.desc, ok: () => this.start(d.id) })),
+      { label: () => 'VOLTAR', ok: () => this.main() },
+    ]);
+    this.menu.at = 1;
+  }
+  private start(id: string): void {
+    input.coop = this.coop;
+    const run = newRun(DIFFICULTIES.find(d => d.id === id)!, this.konami, this.coop);
+    this.scene.start('cena', { n: this.stage, run });
+  }
+
+  protected frame(n: number): void {
+    const p = this.p;
+    let busy = this.code.at >= 8;
+    for (const k of input.raw.splice(0)) {
+      if (this.code.feed(k)) {
+        this.konami = true;
+        this.flash = 120;
+        audio.sfx('konami');
+        busy = true;
+      }
+      busy ||= this.code.at >= 9;
+    }
+    const m = input.menu();
+    // No controle, B e A fazem parte do código: não podem também acionar o menu.
+    if (busy) m.ok = m.back = false;
+    if (m.back && this.menu.items.length !== 4) this.main();
+    const y = 34 + Math.sin(p.t * 0.04) * 2;
+    p.title('TICKET ZERO', 240, y, 5, this.flash > 0 && this.flash % 10 < 5 ? 0xfff27a : 0xf4f4f0, 0xe04848);
+    p.text('847 CHAMADOS. 1 GRAMPEADOR. SEXTA, 17H59.', 240, y + 68, 0xf0a050);
+    p.rect(0, 222, 480, 48, 0x283049); p.rect(0, 222, 480, 2, 0x8ab0c8);
+    p.foot(`teo_f_r${Math.floor(p.t / 5) % 8}`, 70, 222);
+    for (let i = 0; i < 3; i++) p.foot(`${['urg', 'foto', 'mex'][i]}_r${Math.floor(p.t / 4 + i * 3) % 8}`, 380 + i * 32, 222, true);
+    p.rect(130, 122, 220, 84, 0x181420, 0.72);
+    this.menu.draw(p, 240, 138, 17);
+    if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS! O RH NÃO PODE SABER.', 240, 214, 0xfff27a); }
+    else if (this.konami) p.text('♥ X 30', 240, 214, 0xe04848);
+    p.text(`RECORDE ${save.hiscore}`, 240, 12, 0xd8dce8);
+    if (!this.menu.items[this.menu.at].hint) p.text('SETAS ESCOLHEM  ENTER CONFIRMA', 240, 256, 0x9aa0ae);
+    this.menu.step(m);
+  }
+}
+
+export class OptionsScene extends UiScene {
+  private menu!: Menu;
+  constructor() { super('opcoes'); }
+  create(): void {
+    this.setup('servidores');
+    this.menu = new Menu([...optionItems(), { label: () => 'CONTROLES', ok: () => this.scene.start('controles') }, { label: () => 'VOLTAR', ok: () => this.scene.start('titulo') }]);
+  }
+  protected frame(): void {
+    const m = input.menu();
+    this.p.title('OPÇÕES', 240, 30, 3, 0xf4f4f0);
+    this.p.rect(90, 92, 300, 112, 0x181420, 0.72);
+    this.menu.draw(this.p, 240, 110, 19);
+    if (m.back) { this.scene.start('titulo'); return; }
+    this.menu.step(m);
+  }
+}
+
+/** Remapeamento: três colunas (teclado J1, teclado J2, gamepad). */
+export class ControlsScene extends UiScene {
+  private row = 0;
+  private col = 0;
+  private waiting = 0;
+  constructor() { super('controles'); }
+  create(): void {
+    this.setup('servidores');
+    this.row = this.col = this.waiting = 0;
+    this.events.once('shutdown', () => { input.capture = null; });
+  }
+  private listen(a: Action): void {
+    this.waiting = 60 * 5;
+    input.capture = (key, button) => {
+      this.waiting = 0;
+      if (key === 'Escape' && a !== 'pause') return;
+      if (this.col === 2) { if (button !== null) { input.bindPad(a, button); audio.sfx('ok'); } } else if (key) { input.bindKey(this.col, a, key); audio.sfx('ok'); }
+    };
+  }
+  protected frame(n: number): void {
+    const p = this.p, rows = ACTIONS.length + 2;
+    p.title('CONTROLES', 240, 14, 3, 0xf4f4f0);
+    p.rect(30, 54, 420, 182, 0x181420, 0.78);
+    ['JOGADOR 1', 'JOGADOR 2', 'GAMEPAD'].forEach((s, i) => p.text(s, 210 + i * 90, 66, 0xf0a050));
+    ACTIONS.forEach((a, i) => {
+      const y = 82 + i * 15;
+      p.left(ACTION_NAMES[a], 44, y - 5, this.row === i ? 0xffffff : 0xd8dce8);
+      for (let c = 0; c < 3; c++) {
+        const on = this.row === i && this.col === c;
+        if (on) p.rect(168 + c * 90, y - 7, 84, 13, this.waiting ? 0xf08a30 : 0xe04848);
+        const s = c === 2 ? padLabel(input.pad[a]) : keyLabel(input.keys[c][a]);
+        p.text(on && this.waiting ? 'APERTE...' : s, 210 + c * 90, y);
+      }
+    });
+    ['RESTAURAR PADRÃO', 'VOLTAR'].forEach((s, i) => {
+      const y = 206 + i * 16;
+      if (this.row === ACTIONS.length + i) p.rect(180, y - 7, 120, 13, 0xe04848);
+      p.text(s, 240, y);
+    });
+    p.text(this.waiting ? 'ESC CANCELA' : 'ENTER TROCA  ESC VOLTA', 240, 256, 0xfff27a);
+    if (this.waiting) { this.waiting -= n; if (this.waiting <= 0) { this.waiting = 0; input.capture = null; } input.flush(); return; }
+    const m = input.menu();
+    if (m.back) { this.scene.start('titulo'); return; }
+    if (m.y) { this.row = (this.row + m.y + rows) % rows; audio.sfx('menu'); }
+    if (m.x) { this.col = (this.col + m.x + 3) % 3; audio.sfx('menu'); }
+    if (!m.ok) return;
+    audio.sfx('ok');
+    if (this.row < ACTIONS.length) this.listen(ACTIONS[this.row]);
+    else if (this.row === ACTIONS.length) input.reset();
+    else this.scene.start('titulo');
+  }
+}
