@@ -13,33 +13,50 @@ export class Gestora extends Cliente {
   readonly name = 'A GESTORA DO "ERA PRA ONTEM"';
   readonly quote = 'RELATÓRIO, ETIQUETA, CONVÊNIO E INTERFACEAMENTO. FAZ PRA MIM?';
   readonly who = 'gestora';
-  override readonly stages = 3;
   protected readonly lines = ['O RELATÓRIO É SIMPLES: TUDO, POR DIA, DESDE SEMPRE.', 'O CONVÊNIO MUDOU A TABELA. DE NOVO. JÁ ATUALIZOU?', 'INTERFACEAR É SÓ PLUGAR O CABO, NÉ?', 'EU MANDEI O PEDIDO AGORA. ERA PRA ONTEM.'];
   protected readonly order = [
-    ['laudos', 'etiqueta', 'faz', 'convenio', 'corre', 'bug'],
-    ['tubos', 'barras', 'faz', 'etiqueta', 'bug', 'laudos', 'convenio', 'erros'],
-    ['centrifuga', 'barras', 'bug', 'tubos', 'faz', 'convenio', 'pilhas', 'laudos', 'barras'],
+    ['laudos', 'etiqueta', 'faz', 'convenio', 'corre'],
+    ['tubos', 'barras', 'erros', 'etiqueta', 'bug'],
+    ['centrifuga', 'interface', 'tubos', 'faz', 'convenio'],
   ];
+  protected readonly plats = [[4, 4], [14, 4]] as const;
   protected readonly tasks: readonly TaskId[] = ['laudos', 'amostras', 'leitor'];
-  protected readonly cries = { laudos: 'CADÊ O RELATÓRIO?', etiqueta: 'E AS ETIQUETAS?', faz: 'FAZ PRA MIM?', convenio: 'E O CONVÊNIO?', corre: 'ERA PRA ONTEM!', bug: 'O SISTEMA QUE FEZ', tubos: 'PROCESSA TUDO!', barras: 'LÊ O CÓDIGO!', centrifuga: 'MAIS RÁPIDO!', erros: 'QUE JANELA É ESSA?', pilhas: 'FALTOU ESTES', analisador: 'TRAZ O ANALISADOR!' };
+  protected readonly cries = { laudos: 'CADÊ O RELATÓRIO?', etiqueta: 'E AS ETIQUETAS?', faz: 'FAZ PRA MIM?', convenio: 'E O CONVÊNIO?', corre: 'ERA PRA ONTEM!', bug: 'O SISTEMA QUE FEZ', tubos: 'PROCESSA TUDO!', barras: 'LÊ O CÓDIGO!', centrifuga: 'MAIS RÁPIDO!', interface: 'É SÓ PLUGAR O CABO!', erros: 'QUE JANELA É ESSA?', pilhas: 'FALTOU ESTES', analisador: 'TRAZ O ANALISADOR!' };
   private rig = 0;
   private low = false;
   private bars: { x: number; w: number }[] = [];
   private readonly machine = box(84, RIG, false, true);
 
   constructor(w: World, bx: number, by: number) {
-    super(w, 110, bx, by, 24, 52);
+    super(w, 310, bx, by, 24, 52);
     this.machine.on = false;
     this.boxes.push(this.machine);
   }
   protected override onStage(w: World): void {
-    if (this.stage === 2) { w.say(this.who, 'CHEGA! VOU INTERFACEAR ESSE ANALISADOR EU MESMA!'); this.marks = []; this.go('analisador'); }
+    if (this.stage === 2) { w.say(this.who, 'CHEGA! VOU INTERFACEAR ESSE ANALISADOR EU MESMA!'); this.marks = []; }
     else w.say('duda', 'O ANALISADOR ENTROU EM CURTO. CUIDADO COM A CENTRÍFUGA, ELA CUSPIU A TAMPA!');
+  }
+  protected override setup(w: World): void { super.setup(w); if (this.stage === 2) this.mount(w, 65); }
+  /** Ela sobe para o canto enquanto a máquina desce do teto. Quem estiver embaixo é empurrado para fora. */
+  protected override changing(w: World, t: number): void {
+    if (this.stage === 2 && t === 1) this.go('analisador');
+    super.changing(w, t);
+    if (this.stage === 2 && t < 65) this.mount(w, t);
+    this.sync();
+  }
+  private mount(w: World, t: number): void {
+    this.side = 1;
+    this.x = t < 65 ? this.x + (this.bx + 416 - this.x) * 0.08 : this.bx + 416;
+    this.rig = Math.min(RIG, t * 1.2);
+    this.y = this.floor - this.rig;
+    for (const p of w.players) if (p.alive && p.x > this.bx + 350) p.x = Math.max(this.bx + 350, p.x - 4);
+    if (t === 50) { w.shake(6); w.sfx('prensa'); }
+    if (t >= 50) this.machine.on = true;
+    this.sync();
   }
   protected override sync(): void {
     super.sync();
     if (!this.machine) return; // chamado uma vez pelo construtor da base
-    this.boxes[0].touch = this.state !== 'analisador';
     this.machine.x = this.bx + 416; this.machine.y = this.floor;
   }
 
@@ -50,14 +67,13 @@ export class Gestora extends Cliente {
   protected attack(w: World): void {
     const hard = this.stage > 2, k = this.t - 40, p = w.near(this.x);
     switch (this.state) {
-      case 'analisador': // ela sobe para o canto enquanto a máquina desce do teto
-        this.side = 1;
-        this.x += (this.bx + 416 - this.x) * 0.06;
-        this.rig = Math.min(RIG, this.t * 1.2);
-        this.y = this.floor - this.rig;
-        if (this.t >= 44 && this.t < 54) w.hurtRect(this.bx + 374, this.floor - RIG, 84, RIG);
-        if (this.t === 50) { w.shake(6); w.sfx('prensa'); this.machine.on = true; }
-        if (this.t > 90) this.go('espera');
+      case 'interface': // o cabo corta as colunas e varre uma faixa junto: ache o vão e pule, depois ache o vão e deite
+        if (this.t === 1 || this.t === 96) {
+          const first = this.t === 1, o = { warn: 64, hold: 14, color: 0x18c0e0, sfx: 'choque' };
+          this.cols([50, 160, 270].map(x => x + (first ? 0 : 55)), 16, o);
+          this.zone({ x: this.bx, w: 370, ...(first ? { y: this.floor - 12, h: 12, tip: 'PULE NO VÃO' } : { y: this.floor - 60, h: 44, tip: 'DEITE NO VÃO' }), ...o });
+        }
+        if (this.t > 185) this.go('espera');
         break;
       case 'etiqueta':
         if (k === 0) this.low = w.rng.next() < 0.5;
@@ -69,9 +85,9 @@ export class Gestora extends Cliente {
         if (k > 190) this.go('espera');
         break;
       case 'convenio':
-        if (k >= 0 && k % 34 === 0 && k < 34 * (this.stage + 1)) { this.marks = [-120, -60, 0, 60, 120].filter((_, i) => i !== (k / 34 + this.stage) % 5).map(d => p.x + d); w.sfx('tique'); }
-        if (k >= 0 && k % 34 === 26 && k < 34 * (this.stage + 1)) for (const x of this.marks) w.foeShot('guia', x, 58, 0, 1.6);
-        if (k > 34 * (this.stage + 1) + 30) this.go('espera');
+        if (k >= 0 && k % 34 === 0 && k < 102) { this.marks = [-120, -60, 0, 60, 120].filter((_, i) => i !== (k / 34 + this.stage) % 5).map(d => p.x + d); w.sfx('tique'); }
+        if (k >= 0 && k % 34 === 26 && k < 102) for (const x of this.marks) w.foeShot('guia', x, 58, 0, 1.6);
+        if (k > 132) this.go('espera');
         break;
       case 'corre': this.dash(w, 5.5); break;
       case 'tubos':
@@ -118,7 +134,7 @@ export class Gestora extends Cliente {
     if (s === 'analisador' && this.t < 50) { this.warn(p, this.bx + 416); if (p.t % 8 < 5) p.rect(this.bx + 374, this.floor - 3, 84, 3, 0xff5050); }
     if (s === 'etiqueta' && k < 0) this.warn(p, (this.rig ? this.bx + 362 : this.x - this.side * 26), this.floor - 30);
     if (s === 'tubos' && k < 60) for (const x of this.marks) this.warn(p, x);
-    if (s === 'convenio' && k >= 0 && k % 34 < 26 && k < 34 * (this.stage + 1)) for (const x of this.marks) this.warn(p, x, 62);
+    if (s === 'convenio' && k >= 0 && k % 34 < 26 && k < 102) for (const x of this.marks) this.warn(p, x, 62);
     if (s === 'barras' && this.bars.length) {
       const c = this.t % 90;
       for (const b of this.bars) {
