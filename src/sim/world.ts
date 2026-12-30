@@ -654,10 +654,14 @@ export class World {
       if (--it.life <= 0) { it.active = false; continue; }
       it.grounded = false;
       it.vy = Math.min(it.vy + 0.18, 3);
-      it.x = Math.max(this.cam.x + 12, Math.min(this.cam.x + VIEW_W - 12, it.x + it.vx));
+      // Nasceu dentro de um bloco (drone abatido no forro): atravessa até sair, em vez de "pousar" lá dentro.
+      const inside = isSolid(this.grid.atPx(it.x, it.y - 1));
+      const nx = Math.max(this.cam.x + 12, Math.min(this.cam.x + VIEW_W - 12, it.x + it.vx));
+      if (inside || !isSolid(this.grid.atPx(nx, it.y - 1))) it.x = nx;
+      if (!inside && it.vy < 0 && isSolid(this.grid.atPx(it.x, it.y + it.vy - it.h))) it.vy = 0; // bateu no teto
       // Itens param em qualquer chão, inclusive plataformas de atravessar.
       const ny = it.y + it.vy, r = Math.floor(ny / TILE), t = this.grid.at(Math.floor(it.x / TILE), r);
-      if (it.vy > 0 && (isSolid(t) || (t === T.ONEWAY && it.y <= r * TILE + 0.01))) { it.y = r * TILE; it.vy = 0; it.vx = 0; } else it.y = ny;
+      if (it.vy > 0 && !inside && (isSolid(t) || (t === T.ONEWAY && it.y <= r * TILE + 0.01))) { it.y = r * TILE; it.vy = 0; it.vx = 0; } else it.y = ny;
       // Caiu num poço: flutua para o jogador ter chance de pegar.
       const floor = this.cam.y + VIEW_H - 40;
       if (it.y > floor) { it.y = floor; it.vy = 0; it.vx = 0; }

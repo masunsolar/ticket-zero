@@ -161,6 +161,27 @@ describe('café e crachá', () => {
   });
 });
 
+describe('itens', () => {
+  it('nunca param dentro do teto ou da parede, onde quer que o drone caia', () => {
+    const presos: string[] = [];
+    for (const l of LEVELS) {
+      const w = new World(compile(l), newRun(DIFFICULTIES[1]), { god: true }), g = w.grid;
+      w.players[0].place(-999, -999); // ninguém pega o item no caminho
+      const alturas = [...new Set(w.level.foes.filter(f => f.kind === 'drone').map(f => f.y))];
+      for (const y of alturas) for (let c = 1; c < g.cols - 1; c++) {
+        const x = c * 16 + 8;
+        w.items.clear();
+        w.cam.x = Math.max(0, Math.min(w.cam.max, x - 240)); w.cam.y = Math.max(0, y - 100);
+        w.dropItem('S', x, y);
+        for (let k = 0; k < 200; k++) (w as unknown as { stepItems(): void }).stepItems();
+        const it = w.items.items.find(i => i.active)!;
+        if (g.atPx(it.x, it.y - 1) === T.SOLID) presos.push(`${l.name} coluna ${c} y=${y}`);
+      }
+    }
+    expect(presos.slice(0, 8), `${presos.length} presos`).toEqual([]);
+  });
+});
+
 describe('mouse e especial', () => {
   it('o tiro vai em linha reta até o cursor, em qualquer ângulo', () => {
     for (const [mx, my] of [[300, 60], [20, 150], [70, 30]]) {
