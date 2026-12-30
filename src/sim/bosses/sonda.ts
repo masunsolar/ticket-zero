@@ -1,16 +1,18 @@
+import { moveX, T } from '../physics';
 import type { Painter } from '../types';
 import type { World } from '../world';
 import { Boss, box } from './base';
 
 /** Altura do centro de cada LED: em pé, no pulo e mirando para cima. */
 const LEDS = [22, 62, 102];
-const ORDEM: Record<number, string[][]> = {
-  1: [['cabos', 'pacotes', 'reiniciando'], ['reiniciando', 'cabos', 'pacotes', 'cabos']],
-  2: [['laudos', 'atolamento', 'copias'], ['laudos', 'copias', 'atolamento', 'laudos']],
-};
+const ORDEM = [
+  ['cabos', 'pacotes', 'reiniciando'],
+  ['laudos', 'atolamento', 'copias'],
+  ['puxa', 'queda', 'atolamento', 'reiniciando'],
+];
 const AVISO = 50, ONDA = 2.8;
 
-/** Fase da Sonda. Forma 1: o servidor caído. Forma 2: ele volta ao ar, e quem levanta é o TSPrint. */
+/** Fase da Sonda. 1: o servidor caído. 2: ele volta ao ar, e quem levanta é o TSPrint. 3: os dois caem juntos. */
 export class SondaCaida extends Boss {
   private turn = 0;
   private spots: number[] = [];
@@ -19,36 +21,29 @@ export class SondaCaida extends Boss {
   private wave = -1;
 
   constructor(w: World, bx: number, by: number) {
-    super(w, 58, bx, by);
+    super(w, 132, bx, by);
     this.x = this.px = bx + 424; this.y = this.py = this.floor;
     this.boxes.push(box(84, 128, false), ...LEDS.map(() => box(22, 24, true, false)));
     this.place();
   }
   get name(): string { return this.form === 1 ? 'A SONDA CAÍDA' : 'TSPRINT'; }
   get quote(): string { return this.form === 1 ? 'SEM RESPOSTA. TENTE DE NOVO. TENTE DE NOVO. TENTE DE NOVO.' : 'DOCUMENTO ENVIADO PARA A IMPRESSORA ERRADA.'; }
-  override get parts(): number { return 2; }
-  override get progress(): number { return (this.form - 1 + super.progress) / 2; }
-  override tick(w: World): void {
-    if (this.hp <= 0 && this.form < 2) { this.morph(w); return; }
-    super.tick(w);
-  }
-  /** Quem volta de um continue na segunda forma não precisa rever o "resolvido!". */
-  override startAt(n: number, w: World): void { if (n > 1) { this.morph(w); this.go('levanta'); } }
-  private morph(w: World): void {
-    this.form = 2;
-    this.maxHp = Math.round(52 * w.run.diff.bossHp);
-    this.hp = this.maxHp;
-    this.stage = 1; this.turn = 0; this.wave = -1;
-    w.foeShots.clear();
-    w.addScore(3000);
-    w.sfx('liberado');
+  protected override get troca(): number { return this.stage === 2 ? 200 : super.troca; }
+  private vira(): void {
+    this.form = 2; this.wave = -1;
     Object.assign(this.boxes[0], { w: 88, h: 92 });
-    for (const b of this.boxes) b.on = false;
-    this.go('resolvido');
+    this.place();
+  }
+  protected override setup(w: World): void { this.tiles(w, this.stage === 2 ? 5 : 14, 11, 4, T.EMPTY); if (this.stage === 2) this.vira(); }
+  protected override changing(w: World, t: number): void {
+    if (this.stage > 2) { super.changing(w, t); return; }
+    if (t === 1) { this.setup(w); w.sfx('liberado'); this.go('resolvido'); }
+    if (t === 120) { w.sfx('erro'); this.go('levanta'); w.say('duda', 'A SONDA VOLTOU! MAS A IMPRESSÃO... TÉO, ATRÁS DE VOCÊ. NA SUA FRENTE. ELA LEVANTOU.'); }
+    if (t > 120 && t % 12 === 0) w.shake(3);
+    if (t === 199) w.sfx('furia');
   }
   protected override onStage(w: World): void {
-    if (this.form === 1) w.say('sonda', 'REINICIANDO O REINÍCIO. AGUARDE NA LINHA.');
-    else w.say('tsprint', 'IMPRIMINDO 1 DE 847. IMPRIMINDO 1 DE 847. IMPRIMINDO 1 DE 847.');
+    if (this.stage > 2) w.say('sonda', 'CAÍ DE NOVO. REINICIANDO O REINÍCIO. AGUARDE NA LINHA.');
   }
 
   /** LED que fica vermelho enquanto ela ataca. Descansando, os três acendem. */
@@ -66,20 +61,13 @@ export class SondaCaida extends Boss {
   private rest(): void { this.go(this.form === 1 ? 'espera' : 'bandeja'); }
 
   protected update(w: World): void {
-    const t = this.t, p = w.near(this.x), s2 = this.stage === 2, fl = this.floor;
+    const t = this.t, p = w.near(this.x), s2 = this.stage > 2, fl = this.floor;
     switch (this.state) {
-      case 'resolvido':
-        if (t === 120) { w.sfx('erro'); this.go('levanta'); }
-        break;
-      case 'levanta':
-        if (t === 1) w.say('duda', 'A SONDA VOLTOU! MAS A IMPRESSÃO... TÉO, ATRÁS DE VOCÊ. NA SUA FRENTE. ELA LEVANTOU.');
-        if (t % 12 === 0) w.shake(3);
-        if (t === 80) { w.sfx('furia'); this.boxes[0].on = true; this.go('bandeja'); }
-        break;
       case 'espera': case 'bandeja':
+        if (this.form === 2 && this.state === 'espera') { this.go('bandeja'); break; }
         if (t > this.wait(w, this.form === 1 ? 74 : 96)) {
-          const o = ORDEM[this.form][this.stage - 1];
-          this.go(o[this.turn++ % o.length]);
+          this.turn++;
+          this.go(this.pick(w, ORDEM[this.stage - 1]));
           w.sfx('aviso');
         }
         break;
@@ -117,6 +105,20 @@ export class SondaCaida extends Boss {
         if (k > (s2 ? end * 2 + AVISO : end)) { this.wave = -1; this.rest(); }
         break;
       }
+      case 'puxa': { // o rolete engole tudo: corra contra, sem trombar nas folhas que vêm por trás
+        const k = t - AVISO;
+        if (k < 0) break;
+        if (k === 0) w.sfx('rugido');
+        if (k < 190) for (const q of w.players) if (q.alive) moveX(q, 0.8, w.grid);
+        if (k % 48 === 10 && k < 170) { this.low = !this.low; w.foeShot(k === 58 ? 'rosa' : 'laudo2', this.bx - 8, fl - (this.low ? 7 : 21), 2.5, 0); w.sfx('papel'); }
+        if (k > 215) this.rest();
+        break;
+      }
+      case 'queda': // a Sonda cai de novo: cabos no chão, laudos no ar
+        if (t === 1 || t === 90) this.cols([0, -100, 100].map(d => p.x - this.bx + d).filter(x => x > 10 && x < 350), 18, { warn: 54, hold: 24, y: fl - 62, h: 62, frame: 'sonda_cabo', sfx: 'choque' });
+        if (t === 78 || t === 166) { for (let i = -1; i <= 1; i++) w.aimShot(i ? 'laudo2' : 'rosa', this.x - 46, fl - 70, 2, i * 0.36); w.sfx('papel'); }
+        if (t > 215) this.rest();
+        break;
       case 'laudos': {
         const k = t - AVISO, every = s2 ? 34 : 44;
         if (k >= 0 && k % every === 0 && k < every * 3) {
@@ -143,7 +145,7 @@ export class SondaCaida extends Boss {
   }
 
   private servidor(p: Painter, w: World, alpha: number, dx = 0): void {
-    const ok = this.form === 2, x = this.x + dx, fl = this.floor, f = this.flash > 0 && !ok;
+    const ok = this.stage === 2, x = this.x + dx, fl = this.floor, f = this.flash > 0 && !ok;
     p.sprite('sonda_corpo', x, fl - 68, false, f, alpha);
     // Os olhos acompanham o Téo; de volta ao ar, fecham de alívio.
     const q = w.near(x), a = Math.atan2(q.y - 14 - (fl - 98), q.x - x);
@@ -155,11 +157,13 @@ export class SondaCaida extends Boss {
   }
   draw(p: Painter, w: World): void {
     const fl = this.floor, t = this.t, on = t % 8 < 5;
+    if (this.stage > 2) this.dark(p, 0x400818, 0.35);
     if (this.form === 1) this.servidor(p, w, 1);
     else {
       // No fundo, a Sonda no ar e feliz: o problema agora é outro.
       const up = this.state === 'resolvido' ? 0 : this.state === 'levanta' ? t / 80 : 1;
-      this.servidor(p, w, 1 - up * 0.65, up * 14);
+      this.servidor(p, w, this.stage > 2 ? 0.8 : 1 - up * 0.65, up * 14);
+      if (this.stage > 2) this.sparks(p, this.x + 10, fl - 104, 6);
       if (up) p.foot(this.tray ? 'tsprint1' : 'tsprint0', this.x - 4, fl + (1 - up) * 100, false, this.flash > 0);
       if (this.tray && on) p.text('!', this.x - 58, fl - 50, 0x70e070);
     }
@@ -174,7 +178,7 @@ export class SondaCaida extends Boss {
           if (t < AVISO) { if (on) p.rect(x - 8, fl - 3, 16, 3, 0xff5050); }
           else if (t < AVISO + 28) p.foot('sonda_cabo', x, fl);
         }
-        const k = t - 95, q = this.stage === 2 ? k % 80 : k, y = fl - (this.low ? 10 : 26);
+        const k = t - 95, q = this.stage > 2 ? k % 80 : k, y = fl - (this.low ? 10 : 26);
         if (k < 0) break;
         if (q < AVISO) { if (on) { p.rect(this.bx, y + 3, 350, 2, 0xff5050, 0.8); p.text(this.low ? 'PULE' : 'DEITE', this.bx + 40, y - 12, 0xff5050); } }
         else if (q < AVISO + 22) { p.rect(this.bx, y - 1, 350, 10, 0x181420); p.rect(this.bx, y, 350, 8, 0x2a7ad0); p.rect(this.bx, y + 1, 350, 2, 0x90d0ff); p.rect(this.bx + 340, y - 2, 12, 12, 0xf0d020); }
@@ -188,6 +192,7 @@ export class SondaCaida extends Boss {
         for (let i = 0; i < h; i += 16) p.rect(this.wave + 8 + (i % 32) / 4, y + i, 10, 4, 0x90d0ff, 0.5);
         break;
       }
+      case 'puxa': for (let i = 0; i < 7; i++) if (t >= AVISO || on) p.sprite('ui_seta', this.bx + ((i * 52 + p.t * 2) % 360), fl - 8 - (i % 3) * 14, false, false, 0.7); break;
       case 'laudos': if (t < AVISO && on) p.text('!', this.x - 46, fl - 88, 0xff5050); break;
       case 'atolamento': if (t < 60) p.bubble('ATOLAMENTO', this.x - 40, fl - 104); break;
       case 'copias': if (t < AVISO && on) p.bubble('CÓPIAS: INFINITAS', this.x - 50, fl - 104); break;

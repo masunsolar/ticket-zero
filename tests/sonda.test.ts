@@ -149,7 +149,7 @@ describe('TSPrint', () => {
   });
 });
 
-describe('chefe em 2 formas', () => {
+describe('a Sonda e o TSPrint', () => {
   const passo = (w: World, n: number): void => { for (let k = 0; k < n; k++) { w.step([noInput()]); w.sounds.length = 0; } };
   it('só o LED vermelho leva dano; no TSPrint, só a bandeja aberta', () => {
     const w = luta(N), b = w.boss!; w.god = true;
@@ -157,25 +157,22 @@ describe('chefe em 2 formas', () => {
     expect(b.boxes.map(h => h.weak).filter(Boolean)).toHaveLength(1);
     b.go('espera'); passo(w, 1);
     expect(b.boxes.map(h => h.weak)).toEqual([false, true, true, true]);
-    b.startAt(2, w); passo(w, 82);
+    b.startAt(2, w); b.go('espera'); passo(w, 2);
     expect([b.state, b.boxes.filter(h => h.on && h.weak).length]).toEqual(['bandeja', 1]);
     b.go('laudos'); passo(w, 1);
     expect(b.boxes.some(h => h.on && h.weak)).toBe(false);
   });
-  it('a Sonda cai, "resolvido!" fica 2 segundos, o TSPrint levanta; só ele encerra a fase', () => {
+  it('a Sonda cai, "resolvido!" fica 2 segundos, o TSPrint levanta; na última fase os dois caem', () => {
     const w = luta(N), b = w.boss!; w.god = true;
-    w.foeShot('pacote', w.cam.x + 200, 100, 0, 0);
-    b.hp = 0; passo(w, 1);
-    expect([w.state, b.form, b.name, b.state, w.foeShots.count()]).toEqual(['boss', 2, 'TSPRINT', 'resolvido', 0]);
-    passo(w, 118); expect(b.state).toBe('resolvido');
-    passo(w, 3); expect(b.state).toBe('levanta');
-    expect(b.progress).toBeCloseTo(0.5);
-    passo(w, 90); b.hp = 0; passo(w, 2);
+    b.hp = b.end; passo(w, 1); w.hitstop = 0;
+    expect([w.state, b.form, b.name]).toEqual(['boss', 2, 'TSPRINT']);
+    passo(w, 100); expect([b.state, b.morph > 0]).toEqual(['resolvido', true]);
+    passo(w, 25); expect(b.state).toBe('levanta');
+    expect(b.progress).toBeCloseTo(1 / 3);
+    passo(w, 80); expect([b.morph, b.state]).toEqual([0, 'bandeja']);
+    b.hp = b.end; passo(w, 1); w.hitstop = 0; passo(w, 140); expect([b.form, b.stage, b.morph]).toEqual([2, 3, 0]);
+    b.hp = 0; passo(w, 2);
     expect(w.state).toBe('clear');
-  });
-  it('continue volta direto na forma em que caiu', () => {
-    const w = luta(N, 2);
-    expect([w.boss!.form, w.boss!.hp]).toEqual([2, w.boss!.maxHp]);
   });
   it('pacote apagado não fere; aceso, fere', () => {
     const w = luta(N), p = w.players[0], tiro = (life: number): boolean => { p.invuln = 0; w.foeShots.clear(); w.foeShot('pacote', p.x, p.y - 12, 0, 0); for (const s of w.foeShots.items) if (s.active) s.life = life; passo(w, 1); return p.alive; };
