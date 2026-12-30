@@ -60,7 +60,7 @@ describe('bugs impossíveis', () => {
     run(w, 140);
     normal(w, before);
     w.bugs.start(w, k); run(w, BUG_WARN + 20);
-    w.boss!.hp = 0; run(w, 30);
+    w.boss!.stage = w.boss!.stages; w.boss!.hp = 0; run(w, 30);
     expect(w.state).toBe('clear');
     expect(w.bugs.kind).toBe(null);
     expect(tiles(w)).toBe(before);
@@ -115,14 +115,17 @@ describe('clientes', () => {
   });
   it.each(N)('fase %i: "faz pra mim?" ignorado cura o chefe', n => {
     const { w, b } = fight(n);
-    w.god = true; b.hp = b.maxHp * 0.9;
+    w.god = true; b.hp = b.maxHp * 0.9; const hp = b.hp;
     b.go('faz'); run(w, 45);
     expect(b.task).toBeTruthy();
     b.task!.t = b.task!.max - 1; b.task!.done = 0; b.task!.spots.forEach(s => { s.x = -999; });
     if (b.task!.id === 'leitor') w.players[0].place(b.bx + 20, b.floor);
     b.go('parado'); run(w, 2);
     expect(b.task).toBe(null);
-    expect(b.hp).toBeGreaterThan(b.maxHp * 0.95);
+    expect(b.hp).toBeCloseTo(hp + b.maxHp * 0.04);
+    b.stage = 2; b.hp = b.top - 1;
+    (b as unknown as { heal(n: number): void }).heal(99);
+    expect(b.hp).toBe(b.top); // a cura não devolve uma fase já vencida
   });
   it('cumprir as amostras na ordem carrega o especial e não cura', () => {
     const { w, b } = fight(9), p = w.players[0];
@@ -135,16 +138,6 @@ describe('clientes', () => {
     expect(b.task).toBe(null);
     expect(p.s.charge).toBeGreaterThanOrEqual(50);
     expect(b.hp).toBe(hp);
-  });
-  it('Minutinho volta uma vez antes de cair; a Gestora tem três estágios', () => {
-    const a = fight(8); a.b.hp = 0; run(a.w, 3);
-    expect(a.w.state).toBe('boss'); expect(a.b.hp).toBeGreaterThan(0);
-    run(a.w, 20); a.b.hp = 0; run(a.w, 3);
-    expect(a.w.state).toBe('clear');
-    const g = fight(10);
-    expect(g.b.stages).toBe(3);
-    g.b.hp = g.b.maxHp * 0.6; run(g.w, 2); expect(g.b.stage).toBe(2);
-    g.b.hp = g.b.maxHp * 0.3; run(g.w, 2); expect(g.b.stage).toBe(3);
   });
   it('save antigo: quem estava na última fase continua nela', () => {
     expect(parseSave('{"reached":4}').reached).toBe(12);

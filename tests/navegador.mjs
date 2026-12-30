@@ -144,13 +144,13 @@ async function velocidade() {
   await browser.close();
 }
 
-/** Lutas finais: cair em qualquer forma, ver até onde chegou e voltar em menos de 2 segundos, sem nada preso. */
+/** Lutas finais: cair em qualquer fase, ver até onde chegou e voltar em menos de 2 segundos, sem nada preso. */
 async function final() {
   const { browser, page, errors } = await open();
-  for (const [diff, form, volta] of [[1, 1, 1], [1, 2, 2], [1, 3, 3], [2, 3, 1]]) {
+  for (const [diff, form, volta] of [[1, 1, 1], [1, 2, 2], [1, 3, 3], [1, 5, 5], [2, 3, 1]]) {
     await jump(page, 15, { checkpoint: 0, retry: true, form }, diff);
     await page.waitForTimeout(1500);
-    await world(page, w => { const p = w.players[0]; w.god = false; w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.bugs.start(w, 'invertido'); p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
+    await world(page, w => { const p = w.players[0]; w.god = false; w.bossIntro = 0; w.boss.hp = (w.boss.top + w.boss.end) / 2; w.bugs.start(w, 'invertido'); p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
     await page.waitForFunction(() => window.__game.scene.getScene('jogo').over, null, { timeout: 8000 });
     await page.waitForTimeout(700);
     if (diff === 1) await page.screenshot({ path: `shots/f_queda${form}.png` });
@@ -158,11 +158,25 @@ async function final() {
     await page.keyboard.press('Enter', { delay: 40 });
     await page.waitForFunction(() => { const s = window.__game.scene.getScene('jogo'); return !s.over && s.world.state === 'boss' && s.world.bossIntro === 0; }, null, { timeout: 8000 });
     const ms = Date.now() - t0;
-    const r = await world(page, w => ({ form: w.boss.form, tiros: w.foeShots.count(), bug: w.bugs.kind, lento: w.slowT, ceu: w.sky, asas: w.players[0].buff === 'asas', cont: w.run.continues }));
-    check(`queda na forma ${form} (dificuldade ${diff}): volta na forma ${volta} em menos de 2 s`, ms < 2000 && r.form === volta && !r.tiros && !r.bug && !r.lento && r.ceu === (volta === 2) && r.asas === r.ceu && r.cont === (diff === 2 ? 1 : 3), `${ms} ms ${JSON.stringify(r)}`);
+    const r = await world(page, w => ({ form: w.boss.stage, tiros: w.foeShots.count(), bug: w.bugs.kind, lento: w.slowT, ceu: w.sky, asas: w.players[0].buff === 'asas', cont: w.run.continues }));
+    check(`queda na fase ${form} (dificuldade ${diff}): volta na fase ${volta} em menos de 2 s`, ms < 2000 && r.form === volta && !r.tiros && !r.bug && !r.lento && r.ceu === (volta === 3) && r.asas === r.ceu && r.cont === (diff === 2 ? 1 : 3), `${ms} ms ${JSON.stringify(r)}`);
   }
+  // Pausar, cair e voltar no meio da transformação do chão para o céu.
+  await jump(page, 15, { checkpoint: 0, retry: true, form: 2 }); await page.waitForTimeout(1200);
+  await world(page, w => { w.bossIntro = 0; w.players[0].invuln = 999; w.boss.hp = w.boss.end; });
+  await page.waitForFunction(() => { const b = window.__game.scene.getScene('jogo').world.boss; return b.morph > 0 && b.morph < 110; }, null, { timeout: 5000 });
+  await page.keyboard.press('Escape', { delay: 40 }); await page.waitForTimeout(200);
+  const m0 = await world(page, w => w.boss.morph); await page.waitForTimeout(500);
+  const m1 = await world(page, w => w.boss.morph); await page.screenshot({ path: 'shots/f_troca.png' });
+  await page.keyboard.press('Escape', { delay: 40 }); await page.waitForTimeout(200);
+  await world(page, w => { const p = w.players[0]; w.god = false; p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
+  await page.waitForFunction(() => window.__game.scene.getScene('jogo').over, null, { timeout: 8000 }); await page.waitForTimeout(700);
+  await page.keyboard.press('Enter', { delay: 40 });
+  await page.waitForFunction(() => { const s = window.__game.scene.getScene('jogo'); return !s.over && s.world.state === 'boss' && s.world.bossIntro === 0; }, null, { timeout: 8000 });
+  const troca = await world(page, w => [w.boss.stage, w.boss.morph, w.sky]);
+  check('pausar e cair na transformação: congela e volta na fase nova', m0 === m1 && m0 > 0 && troca.join() === '3,0,true', `${m0} ${m1} ${troca}`);
   // Golpe final em câmera lenta; depois a velocidade do som e do mundo volta ao normal.
-  await jump(page, 15, { checkpoint: 0, retry: true, form: 3, god: true }); await page.waitForTimeout(1200);
+  await jump(page, 15, { checkpoint: 0, retry: true, form: 5, god: true }); await page.waitForTimeout(1200);
   await world(page, w => { w.bossIntro = 0; w.boss.hp = 0; });
   await page.waitForTimeout(900);
   const lento = await world(page, w => w.slowT); await page.screenshot({ path: 'shots/f_golpe.png' });
@@ -172,7 +186,7 @@ async function final() {
   check('lutas finais sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-/** Fase da Sonda: pausa congela a fila; continue zera fila, serviços e esteira e volta à forma em que o Téo caiu. */
+/** Fase da Sonda: pausa congela a fila; continue zera fila, serviços e esteira e volta à fase em que o Téo caiu. */
 async function sonda() {
   const { browser, page, errors } = await open();
   const cai = () => world(page, w => { const p = w.players[0]; w.god = false; p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
@@ -192,27 +206,46 @@ async function sonda() {
   await entra(); await page.waitForFunction(() => window.__game.scene.getScene('jogo').world.boss, null, { timeout: 5000 });
   await cai(); await reabre(); await entra();
   await page.waitForFunction(() => window.__game.scene.getScene('jogo').world.boss, null, { timeout: 5000 });
-  check('sonda: continue volta na forma 2', await world(page, w => w.boss.form) === 2);
+  check('sonda: continue volta na fase 2', await world(page, w => w.boss.stage) === 2);
   check('sonda sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
+/** Menu de debug: qualquer chefe em qualquer fase, com vida, dano por segundo e tempo de luta. */
+async function fases() {
+  const { browser, page, errors } = await open();
+  for (const [n, fase] of [[0, 3], [4, 2], [13, 4], [15, 5]]) {
+    await jump(page, 0); await page.waitForTimeout(500);
+    await page.keyboard.press('F2', { delay: 40 }); await page.waitForTimeout(150);
+    const tecla = async (k, v) => { for (let i = 0; i < v; i++) { await page.keyboard.press(k, { delay: 40 }); await page.waitForTimeout(60); } };
+    await tecla('ArrowRight', n); await tecla('ArrowDown', 1); await tecla('ArrowRight', fase - 1);
+    await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(700);
+    const boss = await page.evaluate(() => { const w = window.__game.scene.getScene('jogo').world, a = w.level.boss; if (!w.boss) { w.cam.x = a.x; w.players[0].place(a.x + (w.vertical ? 240 : 100), a.y + (w.vertical ? 14.9 : 13.9) * 16); } w.god = true; return true; });
+    await page.waitForFunction(() => { const w = window.__game.scene.getScene('jogo').world; return w.boss && !w.bossIntro; }, null, { timeout: 8000 });
+    await page.waitForTimeout(1500);
+    const r = await world(page, w => [w.boss.stage, w.boss.time > 30]);
+    check(`debug: chefe ${n} começa na fase ${fase}`, boss && r[0] === fase && r[1], String(r));
+    await page.keyboard.press('F2', { delay: 40 }); await page.waitForTimeout(150); await page.screenshot({ path: `shots/d_chefe${n}.png` });
+  }
+  check('debug de chefes sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
 async function custo() {
-  // Forma 2 da fusão, todos os ataques emendados, com o pool de tiros no limite: a cena mais cheia do jogo.
+  // Tempestade (3ª fase do Supremo), todos os ataques emendados, com o pool de tiros no limite: a cena mais cheia do jogo.
   await cheia('tempestade', 15, 0, w => {
-    w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.45; w.boss.dyingStep = () => {};
+    w.bossIntro = 0; w.boss.dyingStep = () => {};
     const step = w.step.bind(w);
-    w.step = i => { w.boss.hp = w.boss.maxHp * 0.45; return step(i); };
-  }, { retry: true, form: 2 });
+    w.step = i => { w.boss.hp = (w.boss.top + w.boss.end) / 2; return step(i); };
+  }, { retry: true, form: 3 });
   await cheia('fase final', 12, 2);
   // TSPrint em pé, com cópias, atolamentos e laudos na tela.
-  await cheia('tsprint', 11, 4, w => { const a = w.level.boss, no = { x: 0, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }; w.cam.x = a.x; w.players[0].place(a.x + 100, a.y + 222); for (let k = 0; k < 300 && !w.boss; k++) w.step([no]); w.bossIntro = 0; w.boss.dyingStep = () => {}; const step = w.step.bind(w); w.step = i => { w.boss.hp = w.boss.maxHp * 0.45; return step(i); }; }, { retry: true, form: 2 });
-  // Luta com a Gestora no terceiro estágio e o piso desmoronando e voltando o tempo todo.
+  await cheia('tsprint', 11, 4, w => { const a = w.level.boss, no = { x: 0, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }; w.cam.x = a.x; w.players[0].place(a.x + 100, a.y + 222); for (let k = 0; k < 300 && !w.boss; k++) w.step([no]); w.bossIntro = 0; w.boss.dyingStep = () => {}; const step = w.step.bind(w); w.step = i => { w.boss.hp = (w.boss.top + w.boss.end) / 2; return step(i); }; }, { retry: true, form: 3 });
+  // Luta com a Gestora na última fase e o piso desmoronando e voltando o tempo todo.
   await cheia('clientes', 10, 1, w => {
     w.bossIntro = 0;
     for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]);
-    w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.boss.dyingStep = () => {};
+    w.bossIntro = 0; w.boss.startAt(3, w); w.boss.dyingStep = () => {};
     const step = w.step.bind(w);
-    w.step = i => { w.boss.hp = Math.max(w.boss.hp, 20); if (!w.bugs.kind) w.bugs.start(w, 'planilha'); return step(i); };
+    w.step = i => { w.boss.hp = w.boss.top; if (!w.bugs.kind) w.bugs.start(w, 'planilha'); return step(i); };
   });
 }
 async function cheia(nome, fase, checkpoint, prep, opts) {
@@ -355,7 +388,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, mouse, toque, menus, chefes, codigo, progresso, gamepad, velocidade, final, sonda, custo, vazamento };
+const all = { teclas, mouse, toque, menus, chefes, codigo, progresso, gamepad, velocidade, fases, final, sonda, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

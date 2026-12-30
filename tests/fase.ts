@@ -13,7 +13,7 @@ function joga(n: number, diff: number, god: boolean): void {
   let steps = 0;
   const log = (): string => `passo ${steps} x=${(w.players[0].x / 16).toFixed(1)} y=${(w.players[0].y / 16).toFixed(1)} estado=${w.state} quedas=${w.run.stats.deaths} arena=${JSON.stringify(w.arena)} chefe=${w.boss?.hp}`;
   const quedas: Record<string, number> = {};
-  while (w.clearT < 200 && steps < 60 * 60 * 12 && !bot.stuck) {
+  while (w.clearT < 200 && steps < 60 * 60 * 20 && !bot.stuck) {
     w.players[0].s.lives = 3;
     const d = w.run.stats.deaths;
     w.step([bot.next(w)]);

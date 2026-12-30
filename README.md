@@ -17,7 +17,7 @@ npm run dev
 | `npm run dev` | Servidor de desenvolvimento, com menu de debug em **F2** |
 | `npm run build` | Checa os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` para conferir. Abrir o `index.html` direto do disco não funciona: módulos JS exigem HTTP |
-| `npm test` | Regras, robô que atravessa as 16 fases e prova de esquiva dos chefes finais (Node, 1 a 2 minutos) |
+| `npm test` | Regras, robô que atravessa as 16 fases e prova de esquiva e duração de todos os chefes (Node, uns 4 minutos) |
 
 Testes no navegador (precisam do Playwright, que não vem instalado para manter o projeto leve). Com
 o `npm run dev` ligado:
@@ -80,9 +80,9 @@ curtas entre a sala do Dr. Prazo e o Núcleo de Impressão. Personagens, exames 
 | Cliente | Quer que você | Marca registrada |
 |---|---|---|
 | Dona Urgência | Libere os laudos dela | Carimbos e uma fila de pacientes na arena |
-| Seu Só-Um-Minutinho | Aceite o acesso remoto | Cabo que puxa (pule 3 vezes), cronômetros. Volta uma vez depois de "derrotado" |
+| Seu Só-Um-Minutinho | Aceite o acesso remoto | Cabo que puxa (pule 3 vezes), cronômetros e um pêndulo |
 | Doutor Cliquei-em-Tudo | Recadastre os exames | 40 janelas, faixas "EXCLUIR" e bugs em sequência |
-| A Gestora do "Era Pra Ontem" | Faça quatro coisas ao mesmo tempo | 3 estágios. O analisador bloqueia tiros: mire nela |
+| A Gestora do "Era Pra Ontem" | Faça quatro coisas ao mesmo tempo | O analisador bloqueia tiros: mire nela |
 
 Todos também usam:
 
@@ -93,7 +93,7 @@ Todos também usam:
 - **"Faz pra mim?"**: cumpra a tarefa e ganhe meia barra de especial; ignore e o chefe recupera 8% da vida.
 
 **CHEFES: OS CLIENTES**, no menu, joga só essas lutas e não mexe no progresso da campanha. Em
-desenvolvimento, **F2** vai direto a qualquer chefe e entrega qualquer item.
+desenvolvimento, **F2** entrega qualquer item.
 
 ## A Sonda Caiu (fase 8 da campanha)
 
@@ -113,10 +113,11 @@ para não punir quem está aprendendo uma luta.
 
 | Chefe | Como luta | Ponto fraco |
 |---|---|---|
-| Forma 1: A Sonda Caída | Cabos do chão e da parede, pacotes que somem e voltam, onda de "reiniciando" | LEDs **vermelhos** |
-| Forma 2: TSPrint | Leques de laudos, atolamentos que viram parede, cópias que tiram cópia | Bandeja **aberta**, entre os ataques |
+| Fase 1: A Sonda Caída | Cabos do chão e da parede, pacotes que somem e voltam, onda de "reiniciando" | LEDs **vermelhos** |
+| Fase 2: TSPrint | Leques de laudos, atolamentos que viram parede, cópias que tiram cópia | Bandeja **aberta**, entre os ataques |
+| Fase 3: os dois | O rolete puxa tudo e a Sonda cai de novo | A mesma bandeja |
 
-Usar continue depois do "resolvido!" volta direto na forma 2. O ritmo da fila por dificuldade fica em
+O ritmo da fila por dificuldade fica em
 `src/data/ritmo.ts` (`fila`, em passos de 1/60 s até encher, e `atendido`, quanto cada cliente alivia).
 
 ## Três jeitos novos de jogar
@@ -143,12 +144,11 @@ som antes de ferir, e há checkpoint antes dos trechos pesados.
 | Chefe | Como luta | Dica |
 |---|---|---|
 | Rinelson ZTK | Teleporte, telefone tocando alto e baixo, grade de laser, erros em sequência, controles trocados | A silhueta mostra onde ele vai aparecer |
-| Araújo Júlia | Chuva de laudos, carimbos gigantes, fila que empurra, computadores que se multiplicam | Verde é seguro. A partir do 2º estágio, ela manda refazer a primeira entrega |
-| O Chamado Supremo | Forma 1: Colosso. Forma 2: Tempestade, voando. Forma 3: Ticket Infinito, na esteira | No Colosso, só o monitor aceso leva dano |
+| Araújo Júlia | Chuva de laudos, carimbos gigantes, fila que empurra, computadores que se multiplicam | Verde é seguro. A partir da 2ª fase, ela manda refazer a primeira entrega |
+| O Chamado Supremo | 5 fases: Colosso (duas), Tempestade voando e Ticket Infinito na esteira (duas) | No Colosso, só o monitor aceso leva dano |
 
 Perder nessas lutas não gasta continue: a luta recomeça em menos de 2 segundos, com a arma que você
-tinha ao entrar, e uma barra mostra até onde você chegou. A fusão volta na forma em que você caiu,
-menos em Sexta às 17h59, que recomeça da primeira.
+tinha ao entrar, e uma barra mostra até onde você chegou.
 
 **Para editar:**
 
@@ -156,12 +156,23 @@ menos em Sexta às 17h59, que recomeça da primeira.
 |---|---|
 | Nomes, falas e cenas dos três chefes | `src/data/supremos.ts` |
 | Distância entre checkpoints e frequência de inimigos | `src/data/ritmo.ts` |
-| Ordem dos ataques de cada forma | `COMBOS`, em `src/sim/bosses/supremo.ts` |
+| Ataques de cada fase do Supremo | `COMBOS`, em `src/sim/bosses/supremo.ts` |
 
 Os três são caricaturas inventadas. Se um nome lembrar alguém de verdade, troque antes de compartilhar.
 
-**F2** (em desenvolvimento) vai direto a qualquer chefe; na Impressora-Mãe, na Sonda e no Chamado Supremo, ← →
-escolhe a forma.
+## Chefes em fases
+
+Todo chefe comum tem 3 fases, Rinelson e Araújo Júlia têm 4 e o Chamado Supremo tem 5. Cada fase traz ataques novos e
+muda a arena; a última é o desespero. Entre elas o chefe se transforma por cerca de 2 segundos: fica invulnerável, os
+tiros somem e o dano que sobrou se perde.
+
+- **Continue:** volta na fase em que você caiu. Na Sexta às 17h59, volta ao começo do chefe.
+- **Debug:** em desenvolvimento, **F2** começa qualquer chefe em qualquer fase (← →) e mostra vida, dano por segundo
+  e tempo de luta. **F3** mostra os mesmos números durante o jogo.
+- **Números:** duração, vida e o motivo de cada escolha estão no [BALANCEAMENTO.md](BALANCEAMENTO.md).
+
+Para criar uma fase nova num chefe: some um item à lista de ataques, escreva o `case` do golpe em `attack` e o que muda
+na arena em `setup`. A troca, a invulnerabilidade e a limpeza já vêm de `src/sim/bosses/base.ts`.
 
 ## Arquitetura
 
@@ -247,7 +258,7 @@ nota por nota com temporizadores atrasaria quando o navegador estivesse ocupado.
 
 **Prova de que dá para desviar.** "Difícil, mas justo" não se garante no olho. `tests/esquiva.ts` copia o
 mundo e testa, a cada 8 passos, todas as combinações de comando, guardando as rotas que sobrevivem (busca
-em feixe). Se nenhuma atravessa a luta sem levar um golpe, o teste falha e diz em qual ataque parou. Isso
+em feixe). Quando todas morrem, volta um pouco e refaz o trecho olhando à frente. Se nenhuma atravessa a luta sem levar um golpe, o teste falha e diz em qual ataque parou. Isso
 prova que a saída existe, não que ela é fácil de enxergar: para isso é preciso gente jogando.
 
 **Armadilha é função do tempo.** Cada peça guarda só o passo em que foi acionada e calcula o resto a partir
