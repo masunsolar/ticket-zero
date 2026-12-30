@@ -2,35 +2,42 @@ import type { Painter } from '../types';
 import type { World } from '../world';
 import { Cliente, type TaskId } from './cliente';
 
+/** Raio do mostrador de horas. */
+const HORAS = 118;
+
 /** Cliente 2. Seu Só-Um-Minutinho: puxa o Téo pelo cabo do acesso remoto e não aceita tchau. */
 export class Minutinho extends Cliente {
   readonly name = 'SEU SÓ-UM-MINUTINHO';
   readonly quote = 'ACEITA O ACESSO REMOTO? É SÓ UM MINUTINHO. FAZ PRA MIM?';
   readonly who = 'minutinho';
   protected readonly lines = ['NÃO DESLIGA NÃO! LEMBREI DE MAIS UMA COISINHA.', 'JÁ QUE VOCÊ ESTÁ AÍ, DÁ UMA OLHADA NA MINHA TELEVISÃO?', 'SÃO SÓ TRÊS DÚVIDAS. CADA UMA TEM CINCO PARTES.', 'VOCÊ VAI ALMOÇAR? EU ESPERO NA LINHA.'];
-  protected readonly order = [['cabo', 'cronos', 'faz', 'cadeira', 'bug', 'laudos'], ['cabo', 'cronos', 'cadeira', 'faz', 'cabo', 'bug', 'erros', 'cronos', 'pilhas']];
+  protected readonly order = [
+    ['cabo', 'cronos', 'cadeira', 'laudos', 'faz'],
+    ['meiodia', 'cabo', 'cronos', 'erros', 'bug'],
+    ['meiodia', 'cadeira', 'cronos', 'cabo', 'faz'],
+  ];
+  protected readonly plats = [[5, 4], [21, 4]] as const;
   protected readonly tasks: readonly TaskId[] = ['leitor', 'amostras'];
-  protected readonly cries = { cabo: 'VEM CÁ RAPIDINHO', cronos: 'SÓ UM MINUTINHO!', faz: 'ACEITA O ACESSO?', cadeira: 'JÁ VOU AÍ!', bug: 'FICOU ASSIM SOZINHO', laudos: 'E ESSES AQUI?', erros: 'O QUE É ISSO AQUI?', pilhas: 'SÓ MAIS ESSES' };
+  protected readonly cries = { cabo: 'VEM CÁ RAPIDINHO', cronos: 'SÓ UM MINUTINHO!', meiodia: 'JÁ É MEIO-DIA?', faz: 'ACEITA O ACESSO?', cadeira: 'JÁ VOU AÍ!', bug: 'FICOU ASSIM SOZINHO', laudos: 'E ESSES AQUI?', erros: 'O QUE É ISSO AQUI?', pilhas: 'SÓ MAIS ESSES' };
   /** Ponta do cabo e quem ele pegou. */
   private tip = { x: 0, y: 0, dx: 0, dy: 0, out: false };
   private hooked = false;
   private pulls = 0;
   private casts = 0;
-  private again = true;
+  private clock = 0;
 
-  constructor(w: World, bx: number, by: number) { super(w, 90, bx, by, 26, 48); }
-  protected override onStage(w: World): void { w.say(this.who, 'TÁ QUASE! SÓ MAIS UM MINUTINHO! SÃO DOIS MINUTINHOS!'); }
+  constructor(w: World, bx: number, by: number) { super(w, 310, bx, by, 26, 48); }
+  protected override onStage(w: World): void { w.say(this.who, this.stage === 2 ? 'TÁ QUASE! SÓ MAIS UM MINUTINHO! SÃO DOIS MINUTINHOS!' : 'PERA! ANTES DE DESLIGAR: SÓ MAIS UM MINUTINHO!'); }
 
-  /** Ninguém consegue desligar na cara dele: na primeira derrota ele puxa assunto de novo. */
-  override tick(w: World): void {
-    if (this.hp <= 0 && this.again) {
-      this.again = false;
-      this.hp = this.maxHp * 0.15;
-      w.shake(4); w.sfx('furia');
-      w.say(this.who, 'PERA! ANTES DE DESLIGAR: SÓ MAIS UM MINUTINHO!');
-      this.go('espera');
-    }
-    super.tick(w);
+  /** O pêndulo da última fase começa no alto, do lado dele. */
+  private get swing(): [x: number, y: number] { const a = 0.95 * Math.cos(this.clock * 0.022), r = this.floor - this.by - 46; return [this.bx + 240 + Math.sin(a) * r, this.by + 34 + Math.cos(a) * r]; }
+  protected override update(w: World): void {
+    super.update(w);
+    if (this.stage < 3) return;
+    this.clock++;
+    const [x, y] = this.swing;
+    w.hurtRect(x - 10, y - 10, 20, 20);
+    if (this.clock % 143 === 71) w.sfx('tique');
   }
 
   protected attack(w: World): void {
@@ -68,6 +75,19 @@ export class Minutinho extends Cliente {
         }
         if (k > 90) this.go('espera');
         break;
+      case 'meiodia': { // as horas fecham em volta de onde você estava: saia antes, ou pelo vão
+        const c = this.t % 150, turns = this.stage > 2 ? 2 : 1;
+        if (this.t > turns * 150) { this.go('espera'); break; }
+        if (c === 1) { this.marks = [Math.max(this.bx + 50, Math.min(this.bx + 430, p.x)), 1 + Math.floor(w.rng.next() * 8)]; w.sfx('aviso'); }
+        if (c === 58) {
+          for (let i = 0; i <= 10; i++) if (i !== this.marks[1] && i !== this.marks[1] + 1) {
+            const a = (i * Math.PI) / 10, v = 1.5;
+            w.foeShot(i === 5 ? 'rosa' : 'sinal', this.marks[0] + Math.cos(a) * HORAS, this.floor - 14 - Math.sin(a) * HORAS, -Math.cos(a) * v, Math.sin(a) * v, Math.round(HORAS / v / w.run.diff.speed));
+          }
+          w.sfx('tique');
+        }
+        break;
+      }
       case 'cadeira': this.dash(w, s2 ? 5 : 4.2); break;
     }
   }
@@ -77,11 +97,24 @@ export class Minutinho extends Cliente {
     w.sfx('tinido');
   }
   protected body(p: Painter, _w: World, f: boolean): void {
+    if (this.stage === 2) { // o relógio da parede, disparado
+      p.sprite('p_relogio', this.bx + 240, this.by + 90, false, false, 0.55, 0, 4);
+      for (let i = 4; i < 26; i += 4) p.rect(this.bx + 239 + Math.sin(p.t * 0.12) * i, this.by + 89 - Math.cos(p.t * 0.12) * i, 3, 3, 0xe04848);
+    }
     const roll = this.state === 'cadeira' && this.t >= 40;
     p.foot(roll ? 'minutinho_ergue' : this.state === 'espera' ? 'minutinho_idle' : 'minutinho_aponta', this.x, this.y - (roll && p.t % 6 < 3 ? 1 : 0), this.side > 0, f);
   }
   protected override fx(p: Painter): void {
     const x0 = this.x - this.side * 16, y0 = this.y - 30, t = this.tip;
+    if (this.stage > 2) {
+      const [x, y] = this.swing;
+      for (let i = 0; i < 20; i++) p.rect(this.bx + 239 + ((x - this.bx - 240) * i) / 20, this.by + 34 + ((y - this.by - 34) * i) / 20, 3, 5, i % 2 ? 0xf0c030 : 0x8a6440);
+      p.sprite('p_relogio', x, y, false, false, 1, 0, 1.5);
+    }
+    if (this.state === 'meiodia' && this.t % 150 > 0 && this.t % 150 < 58) for (let i = 0; i <= 10; i++) {
+      const a = (i * Math.PI) / 10, gap = i === this.marks[1] || i === this.marks[1] + 1;
+      if (gap || p.t % 10 < 7) p.text(gap ? '+' : String(i + 1), this.marks[0] + Math.cos(a) * HORAS, this.floor - 14 - Math.sin(a) * HORAS, gap ? 0x50ff70 : 0xff5050);
+    }
     if (this.state === 'cadeira' && this.t < 40 && p.t % 8 < 4) p.rect(this.bx, this.floor - 3, 480, 2, 0xff5050, 0.7);
     if (this.state !== 'cabo') return;
     if (this.t < 40 && this.t > 1) { for (let i = 1; i < 24; i++) if ((i + Math.floor(p.t / 3)) % 2) p.rect(x0 + t.dx * i * 18, y0 + t.dy * i * 18, 3, 3, this.t < 28 ? 0xf08a30 : 0xff4040); return; }
