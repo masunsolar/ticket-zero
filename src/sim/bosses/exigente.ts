@@ -9,29 +9,36 @@ const ARM = 40, S = SUPREMOS.exigente;
 const LOOK = 46, FALL = 7, HOLD = 16, WIDE = 56;
 /** Faixa da catraca, na parede para onde a fila empurra. */
 const GATE = 26;
+/** Aviso do risco de caneta. */
+const RISCO = 58;
 
 /** Ultimate 2: domina a arena. Nada do que você faz está bom, e o problema se espalha. */
 export class Exigente extends Cliente {
   readonly name = S.name;
   readonly quote = S.quote;
   readonly who = 'exigente';
-  override readonly stages = 3;
+  override readonly stages = 4;
+  protected readonly plats = [[8, 5], [17, 5]] as const;
   protected readonly lines = S.lines;
   protected readonly cries = S.cries;
   override readonly ask = 'JÁ QUE ESTÁ AQUI:';
   protected readonly tasks: readonly TaskId[] = ['amostras', 'laudos', 'leitor'];
   protected readonly order = [
-    ['chuva', 'carimbo', 'faz', 'laudos', 'multiplica'],
-    ['carimbo', 'fila', 'chuva', 'faz', 'multiplica', 'laudos'],
-    ['fila', 'carimbo', 'chuva', 'bug', 'multiplica', 'faz', 'carimbo', 'laudos'],
+    ['chuva', 'carimbo', 'laudos', 'faz'],
+    ['fila', 'carimbo', 'multiplica', 'faz', 'pilhas'],
+    ['lupa', 'carimbo', 'chuva', 'multiplica', 'bug'],
+    ['risco', 'lupa', 'fila', 'carimbo', 'faz'],
   ];
+  /** Foco da lupa e riscos da caneta vermelha (topo x, chão x, idade). */
+  private focus = 0;
+  private lines2: { a: number; b: number; t: number }[] = [];
   private stamps: { x: number; t: number }[] = [];
   private lane = 0;
   /** Para onde a fila empurra. */
   private push = 1;
   private redone = false;
 
-  constructor(w: World, bx: number, by: number) { super(w, 140, bx, by, 24, 56); }
+  constructor(w: World, bx: number, by: number) { super(w, 500, bx, by, 24, 56); }
   protected override onStage(w: World): void { w.say(this.who, S.stages[this.stage - 2]); }
 
   /** "Não tá bom": a partir do 2º estágio, a primeira entrega de cada pedido volta para refazer. */
@@ -51,13 +58,15 @@ export class Exigente extends Cliente {
       if (s.t >= LOOK && s.t < LOOK + FALL + HOLD) { const b = this.stampY(s.t); w.hurtRect(s.x - WIDE / 2, b - 40, WIDE, 40); }
     }
     this.stamps = this.stamps.filter(s => s.t < LOOK + FALL + HOLD + 14);
+    for (const l of this.lines2) if (++l.t >= RISCO && l.t < RISCO + 16) for (let i = 0; i <= 24; i++) w.hurtRect(l.a + ((l.b - l.a) * i) / 24 - 4, this.by + 28 + ((this.floor - this.by - 28) * i) / 24 - 8, 8, 8);
+    this.lines2 = this.lines2.filter(l => l.t < RISCO + 24);
     super.update(w);
   }
   private stampY(t: number): number { return t < LOOK ? this.by + 40 : Math.min(this.floor, this.by + 40 + ((t - LOOK + 1) / FALL) * (this.floor - this.by - 40)); }
   private stamp(w: World, xs: number[]): void { w.sfx('aviso'); for (const x of xs) this.stamps.push({ x: Math.max(this.bx + 28, Math.min(this.bx + 452, x)), t: 0 }); }
 
   protected attack(w: World): void {
-    const n = this.stage, k = this.t - ARM, p = w.near(this.x), fl = this.floor;
+    const n = Math.min(3, this.stage), k = this.t - ARM, p = w.near(this.x), fl = this.floor;
     switch (this.state) {
       case 'chuva': { // uma faixa livre, marcada de verde, passeia pela arena
         this.lane = this.bx + 240 + Math.sin((this.t + this.seed) * 0.0085) * 165;
@@ -92,6 +101,26 @@ export class Exigente extends Cliente {
         if (k > 230) this.go('espera');
         break;
       }
+      case 'lupa': { // o sol na lupa persegue pelo chão, mais lento que você: corra e pule por cima
+        if (this.t === 1) { this.focus = p.x; w.sfx('carrega'); }
+        if (k < 20) break;
+        if (k === 20) w.sfx('laser');
+        if (k > 230) { this.go('espera'); break; }
+        this.focus += Math.max(-1.1, Math.min(1.1, p.x - this.focus));
+        w.hurtRect(this.focus - 9, fl - 16, 18, 16);
+        if (k % 6 === 0) w.burst(this.focus, fl - 4, 'faisca', 1);
+        if (this.stage > 3 && (k === 60 || k === 150)) this.stamp(w, [this.bx + (p.x < this.bx + 240 ? 340 : 140)]);
+        break;
+      }
+      case 'risco': // caneta vermelha: três riscos de cada vez, depois três nos vãos
+        if (this.t === 1 || this.t === 74 || this.t === 147) {
+          const lean = this.t === 74 ? -110 : 110, off = this.t === 74 ? 75 : 0;
+          for (let i = 0; i < 3; i++) { const b = this.bx + 70 + off + i * 150 + w.rng.range(-14, 14); this.lines2.push({ a: b + lean, b, t: 0 }); }
+          w.sfx('aviso');
+        }
+        if (this.t % 73 === RISCO + 1) w.sfx('laser');
+        if (this.t > 235) this.go('espera');
+        break;
       case 'multiplica':
         if (k === 0) {
           const xs = [90, 190, 290, 390].map(x => this.bx + x).filter(x => Math.abs(x - p.x) > 60 && Math.abs(x - this.x) > 50);
@@ -103,13 +132,26 @@ export class Exigente extends Cliente {
     }
   }
   private seed = 0;
-  override dyingStep(w: World): void { this.stamps = []; super.dyingStep(w); }
+  protected override clean(w: World): void { super.clean(w); this.stamps = []; this.lines2 = []; }
 
   protected body(p: Painter, _w: World, f: boolean): void {
     p.foot(this.state === 'espera' ? 'exigente_idle' : this.state === 'carimbo' || this.state === 'faz' ? 'exigente_aponta' : 'exigente_ergue', this.x, this.y, this.side > 0, f);
   }
   protected override fx(p: Painter): void {
     const fl = this.floor;
+    for (const l of this.lines2) {
+      const on = l.t >= RISCO, end = on ? 1 : l.t / RISCO, n = 40;
+      if (l.t < RISCO + 16) for (let i = 0; i <= n; i++) {
+        const x = l.a + ((l.b - l.a) * i) / n, y = this.by + 28 + ((fl - this.by - 28) * i) / n;
+        if (on) p.rect(x - 4, y - 5, 8, 7, i % 2 ? 0xff3a50 : 0xe04848); else if (i % 2) p.rect(x - 1, y - 1, 3, 3, 0xff5050, i / n < end ? 1 : 0.4);
+      }
+    }
+    if (this.state === 'lupa') {
+      const hot = this.t >= ARM + 20;
+      for (let i = 0; i < 10; i++) p.rect(this.focus - (10 - i) * 1.6, this.by + 40 + ((fl - this.by - 40) * i) / 10, (10 - i) * 3.2, (fl - this.by - 40) / 10, 0xfff27a, hot ? 0.28 : 0.12);
+      p.rect(this.focus - 20, this.by + 38, 40, 4, 0x181420); p.rect(this.focus - 18, this.by + 39, 36, 2, 0xc8ecff);
+      p.rect(this.focus - 9, fl - (hot ? 16 : 3), 18, hot ? 16 : 3, hot ? 0xf08a30 : 0xff5050, hot ? 0.8 : p.t % 8 < 5 ? 1 : 0.3);
+    }
     if (this.state === 'chuva') { p.rect(this.lane - 34, this.by + 40, 68, fl - this.by - 40, 0x50ff70, 0.09); p.rect(this.lane - 34, fl - 2, 68, 2, 0x50ff70); }
     for (const s of this.stamps) {
       const up = Math.max(0, s.t - LOOK - FALL - HOLD) * 14;
