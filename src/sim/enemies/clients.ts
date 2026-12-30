@@ -12,9 +12,9 @@ export const urgente: EnemyDef = {
     if (Math.abs(dx) > 70) e.dir = Math.sign(dx);
     runner(e, w, 1.35 * w.run.diff.speed);
   },
-  draw(e, p) {
+  draw(e, p, w) {
     p.foot(runFrame(URG, e, 0.22), e.x, e.y, e.dir < 0, e.flash > 0);
-    if (e.age < 70) p.bubble('É URGENTE!', e.x, e.y - 34);
+    if (e.age < 70) p.bubble(w.sonda ? 'CAIU AÍ TAMBÉM?' : 'É URGENTE!', e.x, e.y - 34);
   },
 };
 

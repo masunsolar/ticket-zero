@@ -5,7 +5,7 @@ import type { ScreenPainter } from '../ui/painter';
 import { Menu } from './base';
 import type { GameScene } from './game';
 
-const GUNS: ItemId[] = ['G', 'M', 'S', 'L', 'F', 'R', 'V', 'C', 'E', 'A'];
+const GUNS: ItemId[] = ['G', 'M', 'S', 'L', 'F', 'R', 'V', 'C', 'E', 'A', 'F5'];
 
 const NAMES: Partial<Record<ItemId, string>> = { R: 'REINICIAR', V: 'CRACHÁ', C: 'CAFÉ', E: 'MONSTRÃO 220V', A: 'TOURO ALADO' };
 

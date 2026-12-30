@@ -2,6 +2,7 @@ import { TILE, VIEW_W } from './const';
 import { BACK, FRONT, lane, scaleAt } from './frente';
 import { isSolid, T } from './physics';
 import type { Prop, Surface } from './props';
+import { makeSonda, type SondaSpec } from './sonda';
 import type { ItemId, Painter } from './types';
 import type { World } from './world';
 
@@ -10,6 +11,7 @@ import type { World } from './world';
  * As que disparam por proximidade guardam o tick do disparo, e não um contador: nada fica "preso" se a fase recomeça.
  */
 export type TrapSpec =
+  | SondaSpec
   /** Cabo que sai do chão e segura o Téo. Pular várias vezes solta. */
   | { t: 'garra'; x: number; y: number }
   /** Bobina que treme e salta. */
@@ -37,8 +39,8 @@ export type TrapSpec =
   /** Prêmio escondido. */
   | { t: 'segredo'; x: number; y: number; item: ItemId };
 
-const seen = (w: World, x: number, y: number): boolean => x > w.cam.x - 24 && x < w.cam.x + 504 && y > w.cam.y - 40 && y < w.cam.y + 310;
-const blink = (p: Painter, n = 8): boolean => p.t % n < n / 2;
+export const seen = (w: World, x: number, y: number): boolean => x > w.cam.x - 24 && x < w.cam.x + 504 && y > w.cam.y - 40 && y < w.cam.y + 310;
+export const blink = (p: Painter, n = 8): boolean => p.t % n < n / 2;
 /** Passos desde o disparo. Disparo "no futuro" (tick rebobinado) vale como nunca. */
 const since = (w: World, t0: number): number => (t0 > w.tick ? Infinity : w.tick - t0);
 
@@ -328,5 +330,6 @@ export function makeTrap(s: TrapSpec): Prop {
         },
       };
     }
+    default: return makeSonda(s);
   }
 }

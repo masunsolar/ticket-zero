@@ -147,12 +147,15 @@ describe('clientes', () => {
     g.b.hp = g.b.maxHp * 0.3; run(g.w, 2); expect(g.b.stage).toBe(3);
   });
   it('save antigo: quem estava na última fase continua nela', () => {
-    expect(parseSave('{"reached":4}').reached).toBe(11);
+    expect(parseSave('{"reached":4}').reached).toBe(12);
     expect(parseSave('{"reached":3}').reached).toBe(5);
-    expect(parseSave('{"reached":8,"version":2,"finished":true}').reached).toBe(12);
-    expect(parseSave('{"reached":8,"version":2}').reached).toBe(11);
+    expect(parseSave('{"reached":8,"version":2,"finished":true}').reached).toBe(13);
+    expect(parseSave('{"reached":8,"version":2}').reached).toBe(12);
     expect(parseSave('{"reached":4,"version":2}').reached).toBe(7);
-    expect(parseSave('{"reached":11,"version":3}').reached).toBe(14);
+    expect(parseSave('{"reached":11,"version":3}').reached).toBe(15);
+    expect(parseSave('{"reached":14,"version":4}').reached).toBe(15);
+    expect(parseSave('{"reached":10,"version":4}').reached).toBe(10);
+    expect(parseSave('{"reached":11,"version":5}').reached).toBe(11);
     expect(parseSave('{"reached":3,"version":4}').reached).toBe(3);
   });
 });

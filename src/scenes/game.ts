@@ -300,12 +300,19 @@ export class GameScene extends Phaser.Scene {
       p.sprite('p_relogio', 300, 9);
       p.left(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 312, 2, hot && p.t % 30 < 15 ? 0xff5050 : 0xf4f4f0);
     }
+    if (w.sonda && w.state === 'play') {
+      // Fila de chamados: cinza quando está parada, piscando quando vai estourar.
+      const k = w.sonda.fila, hot = k > 0.75;
+      p.left('CHAMADOS', 268, 2, hot && p.t % 20 < 10 ? 0xff5050 : 0xf4f4f0);
+      p.rect(319, 5, 74, 7, 0x4a4460);
+      p.rect(320, 6, 72 * k, 5, !w.sonda.corre(w) ? 0x9aa0ae : hot ? 0xff5050 : k > 0.5 ? 0xf08a30 : 0x50c070);
+    }
     if (w.arena && !this.pauseMenu && !this.over) {
-      const e = w.enemies.items.find(q => q.active && q.def.mini);
+      const e = w.enemies.items.find(q => q.active && q.def.mini), keys = w.enemies.items.some(q => q.active && q.arena && q.kind === 'chave');
       p.panel(150, 24, 180, 26, 0x181420);
-      p.text(e?.def.mini ?? 'ATENDA A FILA', 240, 32, 0xff7070);
+      p.text(e?.def.mini ?? (keys ? 'RELIGUE OS SERVIÇOS' : 'ATENDA A FILA'), 240, 32, 0xff7070);
       if (e) { p.rect(160, 41, 160, 5, 0x4a4460); p.rect(160, 41, 160 * Math.max(0, e.hp / Math.round(e.def.hp * r.diff.bossHp)), 5, 0xf08a30); }
-      else p.text(`SENHAS: ${w.arena.left}`, 240, 43, 0xfff27a);
+      else p.text(keys ? `NO AR: ${w.sonda!.feitos}` : `SENHAS: ${w.arena.left}`, 240, 43, 0xfff27a);
     }
     if (w.auto && !this.pauseMenu && !this.over && p.t % 30 < 20) for (let i = 0; i < 4; i++) p.sprite('ui_seta', 8, 70 + i * 40);
     // Textos ficam numa camada acima dos painéis: com um menu aberto, o resto sai da tela.

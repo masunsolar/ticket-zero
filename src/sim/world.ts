@@ -5,6 +5,7 @@ import { DOOR, FRONT, scaleAt, WALL_TOP } from './frente';
 import { isSolid, overlap, T } from './physics';
 import { Player } from './player';
 import { Pool } from './pool';
+import { Sonda } from './sonda';
 import { makeProp, type Prop, type Surface } from './props';
 import { Rng } from './rng';
 import { FOE_SHOTS, type FoeShot } from './shots';
@@ -76,6 +77,8 @@ export class World {
   /** Tempo restante em passos; -1 = fase sem prazo. */
   time = -1;
   shakeAmt = 0;
+  /** Fila de chamados e serviços da fase "A Sonda Caiu". */
+  readonly sonda: Sonda | null;
   /** Luta aérea: sem chão e com asas que não acabam. */
   sky = false;
   /** Câmera lenta: passos que faltam. Quem desacelera o relógio é a cena; a simulação não muda. */
@@ -99,6 +102,7 @@ export class World {
     this.rng = new Rng(o.seed ?? 7);
     this.god = o.god ?? false;
     this.checkpoint = o.checkpoint ?? -1;
+    this.sonda = level.data.fila ? new Sonda(this.rng) : null;
     this.grid = level.grid;
     this.props = level.props.map(makeProp);
     this.surfaces = this.props.flatMap(p => (p.surface ? [p.surface] : []));
@@ -386,6 +390,7 @@ export class World {
         if (!this.god) for (const p of this.players) { p.invuln = 0; p.hits = 1; p.kill(this); }
       }
     }
+    this.sonda?.step(this);
     if (!lead) return;
     const past = (v: number): boolean => (this.vertical ? lead.y <= v : lead.x >= v);
 
@@ -546,6 +551,7 @@ export class World {
     this.run.stats.kills++;
     this.charge(20);
     this.addScore(e.def.score);
+    if (e.def.score) this.sonda?.alivia(RITMO.atendido);
     if (e.def.score) this.float(String(e.def.score), e.x, e.y - e.h);
     const d = e.def.debris;
     if (d === 'pixel') { this.sfx('desinstala'); this.burst(e.x, e.y - e.h / 2, 'pixel', 22); }
@@ -701,6 +707,13 @@ export class World {
     this.sfx('item');
     this.addScore(500);
     if (id === 'R') { this.reboot(); return; }
+    if (id === 'F5') {
+      this.sfx('f5');
+      this.float('PÁGINA ATUALIZADA!', this.cam.x + 240, this.cam.y + 110);
+      const c = this.cam;
+      for (const e of this.enemies.items) if (e.active && e.def.debris && !e.def.mini && e.x > c.x - 12 && e.x < c.x + VIEW_W + 12) this.killEnemy(e);
+      return;
+    }
     const buff = BUFFS[id];
     if (buff) {
       if (id === 'C') p.s.cafe = true;
@@ -776,7 +789,7 @@ export class World {
     for (const f of this.floats.items) if (f.active) p.text(f.text, f.x, f.y, 0xfff27a);
   }
 }
-const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R', V: 'i_V', C: 'i_C', E: 'i_E', A: 'i_A' };
+const ITEM_FRAME: Record<ItemId, string> = { G: 'i_M', M: 'i_M', S: 'i_S', L: 'i_L', F: 'i_F', R: 'i_R', V: 'i_V', C: 'i_C', E: 'i_E', A: 'i_A', F5: 'i_F5' };
 const BUFFS: Partial<Record<ItemId, BuffId>> = { C: 'cafe', E: 'monstro', A: 'asas' };
 
 export { ENEMIES };

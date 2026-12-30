@@ -97,6 +97,7 @@ export const MINIS = {
   plotter: { name: 'PLOTTER A0', hp: 48, w: 46, h: 40, frame: 'mini_plotter', moves: ['feixe', 'arco', 'salto', 'radial', 'corrida'], shot: 'tinta' },
   cortador: { name: 'CORTADOR DE GRAMA AUTÔNOMO', hp: 38, w: 42, h: 30, frame: 'mini_cortador', moves: ['corrida', 'arco', 'salto', 'corrida', 'leque'], shot: 'papel' },
   quadro: { name: 'QUADRO SEM ETIQUETA', hp: 34, w: 44, h: 44, frame: 'mini_quadro', moves: ['leque', 'radial', 'leque', 'cliente'], shot: 'choque', fundo: true },
+  balanceador: { name: 'BALANCEADOR SEM EQUILÍBRIO', hp: 42, w: 44, h: 40, frame: 'mini_balanceador', moves: ['arco', 'feixe', 'salto', 'chama', 'radial'], shot: 'popup' },
   pombo: { name: 'POMBO-CORREIO CORPORATIVO', hp: 38, w: 36, h: 32, frame: 'mini_pombo', moves: ['salto', 'arco', 'leque', 'salto', 'radial'], shot: 'laudo2' },
 } satisfies Record<string, Mini>;
 export type MiniId = keyof typeof MINIS;

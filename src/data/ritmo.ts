@@ -12,6 +12,9 @@ export const RITMO = {
   checkpoint: 66,
   /** Fração dos inimigos da fase que aparece. Acima de 1, os corredores vêm em dupla. */
   inimigos: { estagiario: 0.7, analista: 1, sexta: 1.5 } satisfies Record<Difficulty['id'], number>,
+  /** Passos para a "Fila de chamados" encher do zero sem atender ninguém, e quanto ela desce a cada inimigo derrotado (0 a 1). */
+  fila: { estagiario: 6000, analista: 2700, sexta: 1700 } satisfies Record<Difficulty['id'], number>,
+  atendido: 0.06,
   /** De quanto em quanto tempo um cliente apressado entra correndo pela borda da tela. 0 = nunca. */
   reforco: { estagiario: 0, analista: 480, sexta: 280 } satisfies Record<Difficulty['id'], number>,
 };

@@ -87,6 +87,12 @@ export const CUTSCENES: Shot[][] = [
   ],
   [
     closed('gestora', 'TICKET #851 FECHADO', [['gestora', 'ENTÃO... UM CHAMADO POR ASSUNTO?'], ['teo', 'UM CHAMADO POR ASSUNTO.'], ['duda', 'TÉO. ELA ABRIU QUATRO CHAMADOS. SEPARADOS. EU TÔ CHORANDO DE EMOÇÃO.']]),
+    { bg: 'sonda', title: 'A SONDA CAIU', shake: true, sfx: 'telefone', actors: [60, 130, 320, 390].map((x, i) => ({ f: i % 2 ? 'd_monitor' : 'd_fone', x, y: 176, n: 2 })).concat({ f: 'teo_calmo', x: 225, y: 176, n: 2 }),
+      lines: [['cliente', 'CAIU AQUI!'], ['cliente', 'AQUI TAMBÉM! CAIU AÍ?'], ['cliente', 'É SÓ COMIGO?'], ['teo', 'DUDA... POR QUE TODOS OS TELEFONES ESTÃO TOCANDO JUNTOS?']] },
+    { bg: 'sonda', sfx: 'alerta', actors: [{ f: 'd_rack', x: 330, y: 176, n: 2 }, { f: 'd_fone', x: 410, y: 176, n: 2 }, { f: 'teo_f_stand', x: 150, y: 176, n: 2 }],
+      lines: [['duda', 'A SONDA. O CLIENTE USA COMO SE FOSSE DELE, MAS O SERVIDOR É NOSSO. CAIU UMA, CAIU PRA TODO MUNDO.'], ['teo', 'E O TSPRINT?'], ['duda', 'UMA TRAGÉDIA DE CADA VEZ, TÉO.']] },
+  ],
+  [
     { bg: 'nucleo', actors: [{ f: 'mae_cab0', x: 330, y: 150 }, { f: 'teo_f_stand', x: 130, y: 176, n: 2 }], shake: true, sfx: 'rugido',
       lines: [['mae', 'ERRO 0X851: TÉCNICO PERSISTENTE.'], ['duda', 'É A ENTRADA DO NÚCLEO. DAQUI PRA FRENTE O RÁDIO CHIA.'], ['teo', 'DUDA, SE EU NÃO VOLTAR... NÃO DEIXA O KAUÃ COM A SENHA DE ADMIN.']] },
   ],

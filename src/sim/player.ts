@@ -459,6 +459,7 @@ export class Player implements Body {
     const at = w.sky ? { x: w.cam.x + 90, y: w.cam.y + 140 } : w.auto ? w.safeSpot(this) : { x: this.safeX, y: this.safeY };
     this.place(at.x, at.y);
     this.grounded = !w.sky;
+    w.sonda?.renasceu(w);
     w.sfx('renasce');
   }
 

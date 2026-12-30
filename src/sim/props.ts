@@ -57,7 +57,7 @@ export function makeProp(s: PropSpec): Prop {
         draw(p, w) {
           if (!inView(w, x, x + f.w)) return;
           p.rect(x - 3, y - 2, f.w + 6, 3, 0x2a2438);
-          if (f.on && (c < on - 45 || c % 8 < 5)) strip(p, 'p_papel', x, y, f.w);
+          if (f.on && (c < on - 45 || c % 8 < 5)) strip(p, s.skin === 'aba' ? 'p_aba' : 'p_papel', x, y, f.w);
           else if (!f.on && c > s.period - 25) p.rect(x, y, f.w, 2, 0xf4f4f0, 0.5);
         },
       };

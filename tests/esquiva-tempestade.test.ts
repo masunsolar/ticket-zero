@@ -1,3 +1,3 @@
 import { provaEsquiva } from './lutas';
 
-provaEsquiva(14, 2, 2);
+provaEsquiva(15, 2, 2);

@@ -8,6 +8,7 @@ import { fase3 } from './fase3';
 import { fase4 } from './fase4';
 import { fase5 } from './fase5';
 import { jardim } from './jardim';
+import { sonda } from './sonda';
 import { exigente, gaucho, supremo } from './supremos';
 import { tunel } from './tunel';
 
@@ -25,7 +26,8 @@ export const LEVELS: Stage[] = [
   { ...fase4, tag: 'FASE 6', song: 'fase4', bossSong: 'chefe' },
   { ...fachada, tag: 'FASE 7', song: 'fachada', bossSong: 'chefe' },
   lab(urgencia, 1), lab(minutinho, 2), lab(clicador, 3), lab(gestora, 4),
-  { ...fase5, tag: 'FASE 8', song: 'fase5', bossSong: 'final' },
+  { ...sonda, tag: 'FASE 8', song: 'sonda', bossSong: 'chefe' },
+  { ...fase5, tag: 'FASE 9', song: 'fase5', bossSong: 'final' },
   { ...gaucho, tag: 'ULTIMATE 1', song: 'fase5', bossSong: 'gaucho', final: true },
   { ...exigente, tag: 'ULTIMATE 2', song: 'fase5', bossSong: 'exigente', final: true },
   { ...supremo, tag: 'CHAMADO SUPREMO', song: 'fase5', bossSong: 'supremo', final: true },

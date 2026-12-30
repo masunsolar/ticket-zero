@@ -10,7 +10,7 @@ import { noInput, type Input } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { plan } from './bot';
 
-const TRAPS = ['garra', 'bobina', 'desmorona', 'torreta', 'gaveta', 'braco', 'porta', 'queda', 'goteira', 'shock', 'press', 'raia', 'viga', 'rolo', 'cascata'];
+const TRAPS = ['garra', 'bobina', 'desmorona', 'torreta', 'gaveta', 'braco', 'porta', 'queda', 'goteira', 'shock', 'press', 'raia', 'viga', 'rolo', 'cascata', 'serra', 'branca', 'timeout'];
 const FASES = LEVELS.filter(d => d.sections.length > 3); // as arenas finais são só o chefe
 const press = (o: Partial<Input>): Input => ({ ...noInput(), ...o });
 /** Sala vazia com uma armadilha só. O jogador começa ao lado dela. */
@@ -48,7 +48,7 @@ describe('justiça das armadilhas', () => {
   const casos: [TrapSpec, number][] = [
     [{ t: 'garra', x: 10, y: 14 }, 10.5], [{ t: 'gaveta', x: 14, y: 12.4, dir: -1, len: 5, period: 170 }, 11],
     [{ t: 'queda', x: 10, y: 2, len: 12, skin: 'forro' }, 11], [{ t: 'braco', x: 10, y: 3, len: 10, period: 260 }, 10.5],
-    [{ t: 'torreta', x: 16, y: 12.5, dir: -1, period: 220 }, 10], [{ t: 'goteira', x: 10, y: 1, period: 170 }, 10.5],
+    [{ t: 'torreta', x: 16, y: 12.5, dir: -1, period: 220 }, 10], [{ t: 'goteira', x: 10, y: 1, period: 170 }, 10.5], [{ t: 'branca', x: 10, y: 14, w: 3, h: 3, period: 200 }, 11.5],
   ];
   it.each(casos)('$t avisa com som pelo menos 38 passos antes de acertar', (spec, col) => {
     const w = sala(spec), p = w.players[0];

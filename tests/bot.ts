@@ -157,7 +157,7 @@ export class Bot {
     if (w.boss && w.state === 'boss') {
       const order = (w.boss as unknown as { order?: number[] }).order;
       w.boss.boxes.forEach((b, k) => { if (b.on && b.weak && (!order || k === 0 || order[0] === k)) consider(b.x, b.y - b.h / 2); });
-    } else for (const e of w.enemies.items) if (e.active && e.shootable && e.x > w.cam.x) consider(e.x, e.y - e.h / 2);
+    } else for (const e of w.enemies.items) if (e.active && e.shootable && e.x > w.cam.x && (e.kind !== 'chave' || e.param === 'ts' || +e.param === w.sonda!.ordem[w.sonda!.feitos])) consider(e.x, e.y - e.h / 2);
     const dx = tx - p.x, dy = ty - (p.y - 17), dir = Math.sign(dx) || 1;
     i.fire = true;
     if (w.sky) { // luta aérea: mira com o mouse e mantém distância
@@ -173,6 +173,8 @@ export class Bot {
       case 2: i.y = dy < -20 ? -1 : 0; i.x = dir; i.lock = Math.abs(Math.abs(dx) - Math.abs(dy)) < 40; break;
       case 3: if (dy > 14 && t % 40 < 3) i.y = 1; else i.x = Math.abs(dx) > 30 ? dir : 0; break;
     }
+    // Diante das chaves só atira alinhado: de costas ou no pulo, acertaria a errada.
+    if (w.arena && w.enemies.items.some(e => e.active && e.kind === 'chave' && e.state === 0)) i.fire = Math.abs(dx) < 16 ? i.y < 0 || Math.abs(dy) < 20 : p.dir === dir && Math.abs(dy) < 20;
     i.jump = t % 70 < 24 || i.y === 1;
     i.jumpPressed = t % 70 === 0 || (i.y === 1 && t % 40 === 1);
     return i;

@@ -26,7 +26,7 @@ await page.evaluate(async () => {
 
 await until('titulo');
 await key('Enter'); await key('Enter'); // ABRIR CHAMADO, ANALISTA
-for (let n = 0; n < 15; n++) {
+for (let n = 0; n < 16; n++) {
   await until('cena', 90_000);
   if (n % 2) await key('Escape'); // pula a cena
   else for (let i = 0; i < 60 && (await active()) === 'cena'; i++) await key('Enter'); // lê até o fim
