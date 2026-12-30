@@ -46,10 +46,12 @@ export class TitleScene extends UiScene {
       { label: () => 'CONTROLES', ok: () => this.scene.start('controles') },
     ]);
   }
+  /** Última fase que dá para escolher: o código libera todas até sair do título. */
+  private get top(): number { return this.konami ? LEVELS.length - 1 : save.reached; }
   private levels(): void {
-    if (save.reached === 0) { this.difficulty(); return; }
+    if (this.top === 0) { this.difficulty(); return; }
     this.stage = 0;
-    const pick = (d: number): void => { this.stage = (this.stage + d + save.reached + 1) % (save.reached + 1); };
+    const pick = (d: number): void => { this.stage = (this.stage + d + this.top + 1) % (this.top + 1); };
     this.menu = new Menu([
       { label: () => `${LEVELS[this.stage].tag}: ${LEVELS[this.stage].name}`, side: pick, ok: () => this.difficulty(), hint: '← → ESCOLHE A FASE' },
       { label: () => 'VOLTAR', ok: () => this.main() },
@@ -89,8 +91,8 @@ export class TitleScene extends UiScene {
       busy ||= this.code.at >= 9;
     }
     const m = input.menu();
-    // No controle, B e A fazem parte do código: não podem também acionar o menu.
-    if (busy) m.ok = m.back = false;
+    // B, A e os tiros fazem parte do código: não podem também acionar o menu.
+    if (busy) m.ok = m.back = m.click = false;
     if (m.back) this.main();
     const y = 34 + Math.sin(p.t * 0.04) * 2;
     p.title('TICKET ZERO', 240, y, 5, this.flash > 0 && this.flash % 10 < 5 ? 0xfff27a : 0xf4f4f0, 0xe04848);
@@ -100,8 +102,8 @@ export class TitleScene extends UiScene {
     for (let i = 0; i < 3; i++) p.foot(`${['urg', 'foto', 'mex'][i]}_r${Math.floor(p.t / 4 + i * 3) % 8}`, 380 + i * 32, 222, true);
     p.rect(130, 122, 220, 84, 0x181420, 0.72);
     this.menu.draw(p, 240, 136, 17);
-    if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS! O RH NÃO PODE SABER.', 240, 214, 0xfff27a); }
-    else if (this.konami) p.text('♥ X 30', 240, 214, 0xe04848);
+    if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS + TODAS AS FASES! O RH NÃO VIU.', 240, 214, 0xfff27a); }
+    else if (this.konami) p.text('♥ X 30  TODAS AS FASES', 240, 214, 0xe04848);
     p.text(`RECORDE ${save.hiscore}`, 240, 12, 0xd8dce8);
     if (!this.menu.items[this.menu.at].hint) p.text(`MOUSE OU SETAS ESCOLHEM  ${input.label('jump')} CONFIRMA`, 240, 256, 0x9aa0ae);
     this.menu.step(m);

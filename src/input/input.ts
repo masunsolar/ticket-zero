@@ -13,7 +13,7 @@ const KEYS: [Record<Action, string>, Record<Action, string>] = [
   { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', fire: 'KeyJ', special: 'KeyK', lock: 'ShiftLeft', pause: 'KeyP' },
 ];
 const PAD: Record<Action, number> = { left: 14, right: 15, up: 12, down: 13, jump: 0, fire: 2, special: 3, lock: 5, pause: 9 };
-const RAW: Record<string, string> = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyB: 'B', KeyA: 'A',
+const RAW: Record<string, string> = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyW: 'U', KeyS: 'D', KeyD: 'R', KeyB: 'B', KeyA: 'A',
   'T:up': 'U', 'T:down': 'D', 'T:left': 'L', 'T:right': 'R', 'T:fire': 'B', 'T:jump': 'A' };
 const RAW_PAD: Record<number, string> = { 12: 'U', 13: 'D', 14: 'L', 15: 'R', 1: 'B', 0: 'A' };
 const LABELS: Record<string, string> = {
@@ -78,6 +78,7 @@ class InputManager {
       if (this.usingTouch || (e.button !== 0 && e.button !== 2)) return;
       this.usingPad = false; this.usingMouse = true;
       this.down.add(`M${e.button}`); this.latch.add(`M${e.button}`);
+      if (e.button === 0 && this.raw.length < 32) this.raw.push('F'); // clique também é tiro no código
     });
     window.addEventListener('mouseup', e => this.down.delete(`M${e.button}`));
     window.addEventListener('contextmenu', e => e.preventDefault()); // o botão direito é o especial
@@ -90,7 +91,7 @@ class InputManager {
     if (this.capture && !code.startsWith('T:')) { const c = this.capture; this.capture = null; c(code, null); return; }
     this.down.add(code);
     this.latch.add(code);
-    const r = RAW[code];
+    const r = RAW[code] ?? (code === this.keys[0].fire || code === this.keys[1].fire ? 'F' : undefined);
     if (r && this.raw.length < 32) this.raw.push(r);
     else if (this.raw.length < 32 && !code.startsWith('T:')) this.raw.push('?');
   }
@@ -120,7 +121,8 @@ class InputManager {
     if (this.capture) { const c = this.capture; this.capture = null; this.down.add(code); c(null, i); return; }
     this.down.add(code);
     this.latch.add(code);
-    if (RAW_PAD[i]) this.raw.push(RAW_PAD[i]);
+    const r = RAW_PAD[i] ?? (i === this.pad.fire ? 'F' : undefined);
+    if (r) this.raw.push(r);
   }
 
   private is(set: Set<string>, a: Action): boolean {

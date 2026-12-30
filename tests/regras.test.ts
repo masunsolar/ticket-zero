@@ -212,6 +212,7 @@ describe('mouse e especial', () => {
 describe('Konami', () => {
   const feed = (s: string): boolean => { const k = new Konami(); return [...s].map(c => k.feed(c)).pop()!; };
   it('aceita a sequência, inclusive com ↑ a mais', () => { expect(feed('UUDDLRLRBA')).toBe(true); expect(feed('UUUDDLRLRBA')).toBe(true); });
+  it('aceita dois tiros no final', () => { expect(feed('UUDDLRLRFF')).toBe(true); expect(feed('UUDDLRLRBB')).toBe(true); expect(feed('UUDDLRLRF')).toBe(false); });
   it('recusa a errada', () => { expect(feed('UUDDLRLRAB')).toBe(false); expect(feed('UDUDLRLRBA')).toBe(false); });
 });
 

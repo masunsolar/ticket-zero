@@ -49,7 +49,8 @@ node tests/navegador.mjs
 - Tudo pode ser trocado em **CONTROLES**. Setas, Enter e Esc sempre funcionam nos menus, mesmo após
   um remapeamento ruim.
 - No celular, os botões aparecem no primeiro toque na tela. Use deitado.
-- **F3** mostra FPS, hitboxes e contagem de objetos. Na tela de título, um código antigo ainda vale.
+- **F3** mostra FPS, hitboxes e contagem de objetos. Na tela de título, ↑ ↑ ↓ ↓ ← → ← → e dois tiros (ou B A)
+  dão 30 vidas e liberam todas as fases.
 
 ## Itens
 

@@ -16,7 +16,7 @@ async function menus() {
   const shot = n => page.screenshot({ path: `shots/${n}.png` });
   await keys(page, 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA');
   await shot('m_konami');
-  await keys(page, 'Enter'); await shot('m_dificuldade');
+  await keys(page, 'Enter', 'Enter'); await shot('m_dificuldade');
   await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(300); // SEXTA
   await keys(page, 'Escape'); await page.waitForTimeout(500);
   const r = await world(page, w => ({ l: w.run.players[0].lives, d: w.run.diff.id }));
@@ -73,6 +73,22 @@ async function chefes() {
   check('Chefes sem erro no console', !errors.length, errors.join('|')); await browser.close();
 }
 
+async function codigo() {
+  const setas = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
+  const tiros = { Z: p => keys(p, 'KeyZ', 'KeyZ'), J: p => keys(p, 'KeyJ', 'KeyJ'), mouse: async p => { for (let i = 0; i < 2; i++) { await p.mouse.click(400, 260, { delay: 40 }); await p.waitForTimeout(50); } } };
+  const wasd = ['KeyW', 'KeyW', 'KeyS', 'KeyS', 'KeyA', 'KeyD', 'KeyA', 'KeyD'];
+  for (const [nome, tiro] of Object.entries(tiros)) {
+    const { browser, page, errors } = await open();
+    await keys(page, ...(nome === 'J' ? wasd : setas)); await tiro(page); await page.screenshot({ path: `shots/cod_${nome}.png` });
+    check(`código com 2 tiros (${nome}) não aciona o menu`, await active(page) === 'titulo', await active(page));
+    await keys(page, 'Enter', 'ArrowLeft'); await page.screenshot({ path: `shots/cod_fases_${nome}.png` });
+    await keys(page, 'Enter', 'Enter'); await page.waitForTimeout(300); await keys(page, 'Escape'); await page.waitForTimeout(500);
+    const r = await world(page, (w, s) => ({ l: w.run.players[0].lives, n: s.data_.level }));
+    check(`código com 2 tiros (${nome}): 30 vidas e última fase`, r.l === 30 && r.n === 11, JSON.stringify(r));
+    check('código sem erro no console', !errors.length, errors.join('|')); await browser.close();
+  }
+}
+
 async function gamepad() {
   const { browser, page, errors } = await open();
   await page.evaluate(() => {
@@ -81,7 +97,7 @@ async function gamepad() {
   });
   const btn = async i => { await page.evaluate(i => { window.__pad.buttons[i].pressed = true; }, i); await page.waitForTimeout(50); await page.evaluate(i => { window.__pad.buttons[i].pressed = false; }, i); await page.waitForTimeout(50); };
   for (const b of [12, 12, 13, 13, 14, 15, 14, 15, 1, 0]) await btn(b);
-  await btn(0); await btn(0); await page.waitForTimeout(300);
+  await btn(0); await btn(0); await btn(0); await page.waitForTimeout(300); // abrir, fase, dificuldade
   check('gamepad: Konami e menu', await active(page) === 'cena', await active(page));
   await btn(9); await page.waitForTimeout(500);
   check('gamepad: Konami valeu', await world(page, w => w.run.players[0].lives) === 30);
@@ -296,7 +312,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, mouse, toque, menus, chefes, gamepad, velocidade, final, custo, vazamento };
+const all = { teclas, mouse, toque, menus, chefes, codigo, gamepad, velocidade, final, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;
