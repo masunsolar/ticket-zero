@@ -75,8 +75,15 @@ describe('controle', () => {
 });
 
 describe('vidas', () => {
+  it('ninguém morre enquanto o nome da fase cobre a tela', () => {
+    for (const l of LEVELS) for (const d of DIFFICULTIES) {
+      const w = new World(compile(l), newRun(d));
+      for (let t = 0; t < 130; t++) w.step([noInput()]);
+      expect(w.players[0].dead, `${l.name} ${d.id}`).toBe(0);
+    }
+  });
   it('um toque mata, tira a vida e a arma; renasce invencível', () => {
-    const w = world(); run(w, 70);
+    const w = world(); run(w, 160);
     const p = w.players[0]; p.s.weapon = 'S';
     w.hurtPlayer(p);
     expect(p).toMatchObject({ alive: false }); expect(p.s).toMatchObject({ lives: 2, weapon: 'G' });
@@ -86,12 +93,12 @@ describe('vidas', () => {
     expect(p.s.lives).toBe(2);
   });
   it('sem vidas, a partida termina', () => {
-    const w = world(); run(w, 70);
+    const w = world(); run(w, 160);
     w.players[0].s.lives = 1; w.hurtPlayer(w.players[0]); run(w, 100);
     expect(w.state).toBe('over');
   });
   it('dificuldades: Estagiário aguenta 2 toques e tem 5 vidas; 30 com o código', () => {
-    const w = world(0); run(w, 70);
+    const w = world(0); run(w, 160);
     expect(w.players[0].s.lives).toBe(5);
     w.hurtPlayer(w.players[0]);
     expect(w.players[0].alive).toBe(true);
@@ -129,7 +136,7 @@ describe('armas', () => {
 
 describe('café e crachá', () => {
   it('café absorve um toque só, sem perder vida nem arma, e não acumula', () => {
-    const w = world(); run(w, 70);
+    const w = world(); run(w, 160);
     const p = w.players[0]; p.s.weapon = 'S';
     w.pickup(p, 'C'); w.pickup(p, 'C');
     w.hurtPlayer(p); w.hurtPlayer(p); // o segundo cai na invencibilidade breve
@@ -139,7 +146,7 @@ describe('café e crachá', () => {
     expect(p.alive).toBe(false);
   });
   it('no Estagiário o café soma com o toque extra', () => {
-    const w = world(0); run(w, 70);
+    const w = world(0); run(w, 160);
     const p = w.players[0]; w.pickup(p, 'C');
     for (let k = 0; k < 2; k++) { w.hurtPlayer(p); run(w, 100); }
     expect(p.alive).toBe(true);
@@ -147,7 +154,7 @@ describe('café e crachá', () => {
     expect(p.alive).toBe(false);
   });
   it('café não salva de queda, e a queda o derrama', () => {
-    const w = world(); run(w, 70);
+    const w = world(); run(w, 160);
     const p = w.players[0]; w.pickup(p, 'C'); p.kill(w);
     expect(p.s).toMatchObject({ lives: 2, cafe: false });
   });

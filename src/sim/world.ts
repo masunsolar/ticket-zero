@@ -103,7 +103,7 @@ export class World {
     this.players = run.players.map((s, i) => {
       const p = new Player(i, s, run.diff.hits);
       p.place(at.x - i * 14, at.y);
-      p.invuln = 60;
+      p.invuln = FEEL.invuln; // cobre o letreiro com o nome da fase, que esconde quem chega
       return p;
     });
     const up = this.vertical;

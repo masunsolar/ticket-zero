@@ -345,9 +345,9 @@ export class GameScene extends Phaser.Scene {
   }
   private drawRadio(p: ScreenPainter): void {
     const r = this.world.radio!, total = 90 + r.text.length * 3, shown = Math.floor((total - r.t) * 0.8);
-    // No rodapé só há chão, então não esconde inimigos. No chefe, o rodapé é da barra de vida.
-    const y = this.world.state === 'play' ? 222 : 20;
-    p.panel(90, y, 330, 48, 0x181420);
+    // Sempre no topo: no rodapé, a caixa escondia os buracos. Fora do chefe, deixa ver o que vem de cima.
+    const play = this.world.state === 'play', y = this.world.arena ? 52 : 20;
+    if (play) p.rect(90, y, 330, 48, 0x181420, 0.7); else p.panel(90, y, 330, 48, 0x181420);
     p.sprite(`ret_${r.who}`, 115, y + 24);
     p.left(NAMES[r.who], 146, y + 2, 0xf0a050);
     wrap(r.text, 44).reduce((left, l, i) => { if (left > 0) p.left(l.slice(0, left), 146, y + 13 + i * 11); return left - l.length - 1; }, shown);
@@ -364,11 +364,12 @@ export class GameScene extends Phaser.Scene {
   }
   private drawTask(p: ScreenPainter, b: Boss): void {
     if (!(b instanceof Cliente) || !b.task) return;
-    const k = b.task;
-    p.rect(110, 226, 260, 17, 0x181420, 0.88);
-    p.text(`${b.ask} ${TASKS[k.id]}`, 240, 233, 0xfff27a);
-    p.rect(110, 241, 260 * (1 - k.t / k.max), 2, k.t > k.max * 0.7 ? 0xff5050 : 0x50c070);
-    p.rect(110, 224, 260 * (k.done / k.goal), 2, 0xffffff);
+    // Com o chão desmoronando, a tarefa sobe para não cobrir as células.
+    const k = b.task, y = this.world.bugs.kind === 'planilha' ? 110 : 224;
+    p.rect(110, y + 2, 260, 17, 0x181420, 0.88);
+    p.text(`${b.ask} ${TASKS[k.id]}`, 240, y + 9, 0xfff27a);
+    p.rect(110, y + 17, 260 * (1 - k.t / k.max), 2, k.t > k.max * 0.7 ? 0xff5050 : 0x50c070);
+    p.rect(110, y, 260 * (k.done / k.goal), 2, 0xffffff);
   }
   /** Até onde a luta foi: aparece a cada queda e no fim da tentativa. */
   private drawProgress(p: ScreenPainter, y: number): void {
