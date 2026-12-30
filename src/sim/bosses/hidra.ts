@@ -1,9 +1,11 @@
+import { T } from '../physics';
 import type { Painter } from '../types';
 import type { World } from '../world';
 import { Boss, box } from './base';
 
 interface Head { alive: boolean; num: number; hp: number; hx: number; hy: number; x: number; y: number; ph: number; mode: 'ronda' | 'mira' | 'bote'; t: number; tx: number; ty: number; flash: number }
 const MAX = 5;
+const GOLPES = [['choque', 'bote'], ['choque', 'bote', 'leque'], ['bote', 'leque', 'chicote', 'curto']];
 const COLORS = [0x4a90e0, 0xf0c030, 0xe05050, 0x50c070, 0xb070e0];
 
 /**
@@ -18,9 +20,10 @@ export class Hidra extends Boss {
   order: number[] = [];
   private turn = 0;
   private shockSide = 0;
+  private low = false;
 
   constructor(w: World, bx: number, by: number) {
-    super(w, 88, bx, by, 15);
+    super(w, 225, bx, by, 15);
     this.x = this.px = bx + 240; this.y = this.py = by + 70;
     this.boxes.push(box(44, 44, true, false));
     for (let i = 0; i < MAX; i++) {
@@ -69,16 +72,23 @@ export class Hidra extends Boss {
     if (extra) { this.grow(extra, w); this.order.push(extra.num); }
   }
 
-  protected override onStage(w: World): void { w.say('duda', 'O PISO VAI DAR CHOQUE. OLHA O LADO QUE PISCA E VAI PRO OUTRO.'); }
+  protected override onStage(w: World): void { w.say('duda', this.stage === 2 ? 'O PISO VAI DAR CHOQUE. OLHA O LADO QUE PISCA E VAI PRO OUTRO.' : 'O RACK DESPENCOU! CABO BAIXO VOCÊ PULA, CABO ALTO VOCÊ DEITA!'); }
+  protected override setup(w: World): void {
+    // Na última fase o rack fica pendurado, mais baixo, e leva as passarelas junto.
+    if (this.stage > 2) { this.y = this.by + 92; this.tiles(w, 3, 12, 5, T.EMPTY); this.tiles(w, 22, 12, 5, T.EMPTY); }
+    for (const h of this.heads) h.alive = false;
+    this.regrow(w);
+  }
 
   protected update(w: World): void {
+    if (this.state === 'espera') this.go('luta'); // fim da transformação
     if (this.state === 'exposta') {
       if (this.t > 320) this.regrow(w);
     } else {
-      if (this.t % Math.round(this.wait(w, this.stage === 2 ? 75 : 100)) === 0) this.attack(w);
+      if (this.t % Math.round(this.wait(w, [100, 84, 92][this.stage - 1])) === 0) this.attack(w);
     }
     for (const h of this.heads) if (h.alive) this.stepHead(h, w);
-    if (this.stage === 2) {
+    if (this.stage > 1) {
       // Metade do piso dá choque por vez: 60 passos de aviso, 45 de choque.
       const c = this.t % 240;
       if (c === 0) this.shockSide ^= 1;
@@ -92,8 +102,11 @@ export class Hidra extends Boss {
   private attack(w: World): void {
     const live = this.heads.filter(h => h.alive && h.mode === 'ronda' && h.t > 40);
     if (!live.length) return;
-    const h = live[this.turn++ % live.length];
-    if (this.turn % 3 === 0) {
+    const h = live[this.turn++ % live.length], golpe = this.pick(w, GOLPES[this.stage - 1]);
+    if (golpe === 'chicote') { this.low = !this.low; this.band(this.low, { warn: 56, hold: 10, color: COLORS[h.num - 1], sfx: 'choque' }); }
+    else if (golpe === 'curto') this.cols([0, -110, 110].map(d => w.near(h.x).x - this.bx + d).filter(x => x > 0 && x < 480), 28, { warn: 54, hold: 16, color: 0xfff27a, sfx: 'choque' });
+    else if (golpe === 'leque') { for (let i = -1; i <= 1; i++) w.aimShot(i ? 'choque' : 'rosa', h.x, h.y + 8, 1.9, i * 0.34); w.sfx('choque'); }
+    else if (golpe === 'bote') {
       h.mode = 'mira'; h.t = 0;
       const p = w.near(h.x);
       h.tx = p.x; h.ty = Math.min(this.floor - 14, p.y - 12);
@@ -111,7 +124,8 @@ export class Hidra extends Boss {
   }
 
   draw(p: Painter, w: World): void {
-    if (this.stage === 2 && w.state === 'boss' && this.bx >= 0) {
+    if (this.stage > 2) this.dark(p, 0x081830, 0.35);
+    if (this.stage > 1 && w.state === 'boss' && !this.morph) {
       const c = this.t % 240, x = this.bx + this.shockSide * 240;
       if (c < 60 && c % 10 < 5) p.rect(x, this.floor - 2, 240, 3, 0xff8a30);
       if (c > 60 && c < 105) for (let i = 0; i < 240; i += 16) p.foot(c % 6 < 3 ? 'p_raio0' : 'p_raio1', x + i + 8, this.floor);
@@ -128,6 +142,8 @@ export class Hidra extends Boss {
       }
     }
     const open = this.state === 'exposta';
+    if (this.stage > 1) this.sparks(p, this.x, this.y, this.stage * 2);
+    if (this.stage > 2) p.rect(this.x - 14, this.by, 3, this.y - this.by - 20, 0x4a90e0);
     p.foot(open ? 'hidra_rack1' : 'hidra_rack0', this.x, this.y + 24, false, this.flash > 0 && open);
     if (open) p.sprite('ui_seta', this.x - 48 + Math.sin(this.t * 0.2) * 3, this.y - 12);
     else if (this.order.length) {
