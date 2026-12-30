@@ -23,12 +23,12 @@ describe('textos dos chefes finais', () => {
 });
 
 describe('chefes finais', () => {
-  it.each(FIGHTS)('fase %i (%s): checkpoint dentro da arena, 3 estágios e luta em menos de 2 s', n => {
+  it.each(FIGHTS)('fase %i (%s): checkpoint dentro da arena, 4 fases e luta em menos de 2 s', n => {
     const w = new World(compile(LEVELS[n]), newRun(DIFFICULTIES[1]), { checkpoint: bossDoor(n), retry: true });
     let k = 0;
     while (!(w.state === 'boss' && w.bossIntro === 0) && k < 200) { w.step([noInput()]); k++; }
     expect(k).toBeLessThan(60);
-    expect(w.boss!.stages).toBe(3);
+    expect(w.boss!.stages).toBe(4);
     expect(LEVELS[n].final).toBe(true);
   });
   it('a barra de progresso cresce com o dano', () => {

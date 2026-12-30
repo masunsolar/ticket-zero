@@ -8,14 +8,18 @@ import { Boss, box } from './base';
 const S = SUPREMOS.supremo;
 /** Passos de aviso antes de qualquer ataque ferir. */
 const ARM = 46;
-/** Ataques de cada forma, por estágio. "a+b" roda os dois juntos. */
-const COMBOS: Record<number, string[][]> = {
-  1: [['soco', 'torretas', 'varre'], ['varre', 'soco+torretas', 'sinais', 'varre', 'soco']],
-  2: [['espiral', 'cortina', 'raios', 'anel'], ['cortina', 'anel+raios', 'espiral', 'cc+raios', 'anel']],
-  3: [['sinais', 'grade', 'carimbos', 'cc'], ['grade+sinais', 'carimbos+cc', 'sinais', 'carimbos', 'grade+cc']],
-};
+/** Forma do corpo em cada fase. */
+const FORMA = [1, 1, 2, 3, 3];
+/** Ataques de cada fase. "a+b" roda os dois juntos. */
+const COMBOS = [
+  ['soco', 'torretas', 'varre', 'sinais'],
+  ['desaba', 'soco+torretas', 'abraco', 'varre'],
+  ['espiral', 'cortina', 'raios', 'cc+raios', 'anel'],
+  ['sinais', 'grade', 'carimbos', 'cc'],
+  ['reabre', 'grade+sinais', 'carimbos+cc', 'grade+cc'],
+];
 /** Duração de cada ataque, em passos, já contando o aviso. */
-const STEPS: Record<string, number> = { soco: 270, torretas: 210, varre: 250, sinais: 230, espiral: 250, cortina: 270, raios: 230, anel: 220, grade: 250, carimbos: 240, cc: 210 };
+const STEPS: Record<string, number> = { soco: 270, torretas: 210, varre: 250, sinais: 230, espiral: 250, cortina: 270, raios: 230, anel: 220, grade: 250, carimbos: 240, cc: 210, desaba: 200, abraco: 200, reabre: 215 };
 
 type Skin = 'soco' | 'raio' | 'laser' | 'carimbo';
 /** Golpe com hora marcada: a área pisca durante o aviso e só depois fere. */
@@ -27,8 +31,10 @@ export class Supremo extends Boss {
   readonly name = S.name;
   readonly quote = S.quote;
   override readonly finale = true;
+  override readonly stages = 5;
   private strikes: Strike[] = [];
-  private n = 0;
+  /** Já fez o comentário da metade da fase. */
+  private spoke = false;
   private low = false;
   /** Vão da cortina, do centro da arena, e lado da espiral. */
   private gap = 0;
@@ -37,45 +43,30 @@ export class Supremo extends Boss {
   private hand: number | null = null;
 
   constructor(w: World, bx: number, by: number) {
-    super(w, 85, bx, by);
+    super(w, 1060, bx, by);
     this.x = this.px = bx + 372; this.y = this.py = this.floor;
     // Forma 1: três monitores no peito, em alturas diferentes. Formas 2 e 3 usam só a primeira caixa (o núcleo).
     this.boxes.push(box(46, 38), box(46, 38), box(46, 38), box(120, 150, false));
     this.place();
   }
-  override get parts(): number { return 3; }
-  override get progress(): number { return (this.form - 1 + super.progress) / 3; }
-
-  override tick(w: World): void {
-    if (this.hp <= 0 && this.form < 3) {
-      this.next(w);
-      this.go('troca');
-      w.hitstop = 10;
-      w.shake(9);
-      w.sfx('furia');
-      w.addScore(4000);
-      w.say('supremo', S.stages[this.form - 2]);
-      return;
-    }
-    super.tick(w);
+  protected override get troca(): number { return this.moves ? 150 : super.troca; }
+  /** A fase atual começou trocando de forma (asas ou esteira)? */
+  private get moves(): boolean { return this.stage === 3 || this.stage === 4; }
+  protected override clean(w: World): void { super.clean(w); this.strikes = []; this.hand = null; }
+  protected override changing(w: World, t: number): void {
+    if (this.moves) this.muda(w, t); else super.changing(w, t);
+    this.place();
   }
-  /** Começa direto na forma pedida, sem a transformação: nova tentativa e menu de debug. */
+  protected override setup(w: World): void { if (this.stage === 2) { this.tiles(w, 2, 11, 4, T.EMPTY); this.tiles(w, 10, 11, 4, T.EMPTY); } }
+  /** Começa direto na fase pedida, sem a transformação: nova tentativa e menu de debug. */
   override startAt(n: number, w: World): void {
-    while (this.form < n) this.next(w);
-    if (n === 2) this.takeOff(w);
-    if (n === 3) { this.landing(w); for (const p of w.players) p.place(this.bx + 250, this.floor); }
+    super.startAt(n, w);
+    this.form = FORMA[this.stage - 1];
+    if (this.form === 2) this.takeOff(w);
+    if (this.form === 3) { this.landing(w); for (const p of w.players) p.place(this.bx + 250, this.floor); }
     this.home(1);
     this.px = this.x; this.py = this.y;
     this.place();
-  }
-  private next(w: World): void {
-    this.form++;
-    this.hp = this.maxHp;
-    this.stage = 1;
-    this.n = 0;
-    this.strikes = [];
-    this.hand = null;
-    w.foeShots.clear();
   }
   /** Forma 2: o Téo ganha asas antes de o chão sumir. */
   private takeOff(w: World): void {
@@ -117,25 +108,30 @@ export class Supremo extends Boss {
     body.on = on; body.x = this.x + (this.form === 3 ? -24 : 22); body.y = this.y; body.w = this.form === 3 ? 96 : 130; body.h = 170;
   }
 
-  protected override onStage(w: World): void { w.say('supremo', S.lines[this.form - 1]); }
+  protected override onStage(w: World): void {
+    this.form = FORMA[this.stage - 1];
+    this.spoke = false;
+    w.shake(9);
+    w.say('supremo', S.stages[this.stage - 2]);
+  }
 
   protected update(w: World): void {
     this.clock++;
     this.stepStrikes(w);
-    if (this.state === 'troca') { this.change(w); this.place(); return; }
     this.home(0.06);
     // O chefe é uma parede: nem invencível dá para atravessar e ficar preso atrás dele.
     for (const p of w.players) if (p.alive) p.x = this.form === 3 ? Math.max(p.x, this.bx + 90) : Math.min(p.x, this.bx + 330);
-    const k = 1 - this.hp / this.maxHp;
+    // Quanto da fase já foi.
+    const k = (this.top - this.hp) / (this.top - this.end);
+    if (k > 0.5 && !this.spoke && this.stage % 2) { this.spoke = true; w.say('supremo', S.lines[this.form - 1]); }
     if (this.form === 3) {
-      w.belt = 0.7 + 0.3 * k; // nunca mais rápida que o Téo, nem de ressaca
+      w.belt = 0.7 + 0.15 * (this.stage - 4 + k); // nunca mais rápida que o Téo, nem de ressaca
       for (const p of w.players) p.safeX = Math.max(p.safeX, this.bx + 250); // ninguém renasce dentro do chefe
     }
     if (this.state === 'espera') {
       // Na última forma o respiro encolhe a cada golpe: é a luta acelerando.
-      if (this.t > this.wait(w, this.form === 3 ? 46 - 30 * k : this.stage > 1 ? 34 : 48)) {
-        const o = COMBOS[this.form][this.stage - 1];
-        this.go(o[this.n++ % o.length]);
+      if (this.t > this.wait(w, this.stage === 5 ? 40 - 22 * k : [48, 34, 40, 46][this.stage - 1])) {
+        this.go(this.pick(w, COMBOS[this.stage - 1]));
         w.sfx('codigo');
       }
     } else {
@@ -147,19 +143,18 @@ export class Supremo extends Boss {
   }
 
   /** Transformação: tempo sem perigo nenhum, para o jogador se ajeitar. */
-  private change(w: World): void {
-    if (this.t % 9 === 0) w.explode(this.x + w.rng.range(-70, 70), this.y - w.rng.range(20, 150));
+  private muda(w: World, t: number): void {
+    if (t % 9 === 0) w.explode(this.x + w.rng.range(-70, 70), this.y - w.rng.range(20, 150));
     if (this.form === 2) {
       for (const p of w.players) if (p.alive) p.x = Math.min(p.x, this.bx + 330);
-      if (this.t === 1) { w.sky = true; w.sfx('asas'); w.float(S.asas, this.bx + 150, this.by + 110); }
-      if (this.t > 50 && this.t <= 80) { this.crumble(w, this.t - 51); if (this.t % 6 === 0) w.sfx('racha'); }
+      if (t === 1) { w.sky = true; w.sfx('asas'); w.float(S.asas, this.bx + 150, this.by + 110); }
+      if (t > 50 && t <= 80) { this.crumble(w, t - 51); if (t % 6 === 0) w.sfx('racha'); }
     } else {
-      if (this.t === 70) this.landing(w);
+      if (t === 70) this.landing(w);
       // O chefe passa para a esquerda: um vento tira o Téo do caminho antes de ele chegar.
       for (const p of w.players) if (p.alive && p.x < this.bx + 200) p.x += 2.4;
     }
-    if (this.t > 40) this.home(0.05);
-    if (this.t > 150) this.go('espera');
+    if (t > 40) this.home(0.05);
   }
 
   private strike(w: World, skin: Skin, xs: number[], width: number): void {
@@ -179,7 +174,7 @@ export class Supremo extends Boss {
   }
 
   private act(w: World, a: string, t: number): void {
-    const p = w.near(this.x), fl = this.floor, k = t - ARM, s2 = this.stage === 2, right = this.form === 3;
+    const p = w.near(this.x), fl = this.floor, k = t - ARM, s2 = this.stage === 2 || this.stage === 5, right = this.form === 3;
     switch (a) {
       case 'soco': // o punho marca onde você está; as ondas correm pelos dois lados
         if (t === 1 || t === 91 || (s2 && t === 181)) this.strike(w, 'soco', [Math.min(p.x, this.bx + 225)], 46);
@@ -242,6 +237,18 @@ export class Supremo extends Boss {
       case 'carimbos': // os carimbos da Júlia, em pares
         if (t === 1 || t === 85 || (s2 && t === 165)) this.strike(w, 'carimbo', [p.x, p.x + (p.x < this.bx + 300 ? 120 : -120)], 56);
         break;
+      case 'desaba': // os monitores do teto caem em duas levas, com um vão marcado
+        if (t === 1 || t === 88) {
+          this.gap = t === 1 ? Math.floor(w.rng.next() * 5) : this.gap + (this.gap < 2 || (this.gap === 2 && w.rng.next() < 0.5) ? 2 : -2); // no máximo duas faixas de distância
+          this.cols([0, 1, 2, 3, 4, 5].filter(i => i !== this.gap && i !== this.gap + 1).map(i => i * 54 + 30), 46, { warn: 60, hold: 14, frame: 'sup_mon0', drop: true, sfx: 'prensa' });
+        }
+        break;
+      case 'abraco': // as duas mãos rasteiras se fecham no meio: pule quando chegarem
+        if (t === 1 || t === 80) for (const d of [1, -1]) this.zone({ x: this.bx + (d > 0 ? -20 : 296), y: fl - 18, w: 36, h: 18, vx: d * 2.7, warn: 54 + (d < 0 ? 22 : 0), hold: 64, frame: 'sup_palma', tip: 'PULE', sfx: 'desliza' });
+        break;
+      case 'reabre': // fecha uma metade das faixas e reabre a outra, no mesmo compasso
+        if (t === 1 || t === 53 || t === 105) this.strike(w, 'laser', [0, 1, 2, 3, 4].map(i => this.bx + 110 + (t === 53 ? 44 : 0) + i * 88).filter(x => x < this.bx + 470), 40);
+        break;
       case 'cc': // leque "com cópia para todos"
         if (k < 0 || k % 52 || k > 105) break;
         for (let i = -2; i <= 2; i++) w.aimShot(i === 0 ? 'rosa' : 'popup', this.x + (right ? 60 : -66), this.boxes[0].y - 26, 2, i * 0.3);
@@ -250,11 +257,12 @@ export class Supremo extends Boss {
     }
   }
 
-  override dyingStep(w: World): void { this.strikes = []; this.hand = null; super.dyingStep(w); }
+  override dyingStep(w: World): void { this.clean(w); super.dyingStep(w); }
 
   // ---------------------------------------------------------------- desenho
 
   draw(p: Painter, w: World): void {
+    if (this.stage === 5) this.dark(p, 0x500818, 0.4);
     const f = this.flash > 0, shake = this.state === 'troca' && p.t % 4 < 2 ? 2 : 0, x = this.x + shake, y = this.y, b = this.boxes;
     if (this.form === 1) {
       p.foot('sup_corpo', x + 14, y, false, f);
@@ -272,6 +280,7 @@ export class Supremo extends Boss {
       const c = b[0], big = p.t % 20 < 10;
       p.sprite(big ? 'sup_nucleo1' : 'sup_nucleo0', c.x, c.y - c.h / 2, false, f);
     }
+    if (this.stage === 2 || this.stage === 5) this.sparks(p, x + (this.form === 1 ? 10 : 20), y - 80, 8);
     this.drawFx(p, w);
   }
   /** Corpo das formas 2 e 3: janelas, laudos e cabos girando em volta do núcleo. */
@@ -289,6 +298,7 @@ export class Supremo extends Boss {
       if (c < 0) p.rect(x0, w.sky ? this.by + 28 : fl - 3, s.w, w.sky ? 240 : 3, 0xff5050, w.sky ? (blink ? 0.28 : 0.1) : blink ? 1 : 0.3);
       if (s.skin === 'laser' || s.skin === 'raio') {
         if (c < 0 && blink) p.rect(s.x, this.by + 28, 1, 240, 0xff5050);
+        if (c < 0 && s.w > 30) p.rect(x0, this.by + 28, s.w, fl - this.by - 28, 0xff5050, blink ? 0.3 : 0.12);
         if (c >= 0 && c < s.hold) {
           p.rect(x0, this.by + 28, s.w, s.skin === 'raio' ? 240 : fl - this.by - 28, s.skin === 'raio' ? 0xfff27a : 0xff3a50, 0.8);
           p.rect(s.x - 1, this.by + 28, 3, s.skin === 'raio' ? 240 : fl - this.by - 28, 0xffffff);
