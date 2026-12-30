@@ -10,17 +10,37 @@ export class Clicador extends Cliente {
   readonly quote = 'SUMIU TUDO SOZINHO. CADASTRA OS EXAMES DE NOVO PRA MIM?';
   readonly who = 'clicador';
   protected readonly lines = ['PERGUNTOU SE EU TINHA CERTEZA. EU SEMPRE TENHO CERTEZA.', 'EU SÓ CLIQUEI EM "SIM PARA TODOS". QUATRO VEZES.', 'NÃO FIZ NADA. INCLUSIVE TENHO TRÊS DOUTORADOS.', 'ESSE BOTÃO VERMELHO SEMPRE ESTEVE AÍ?'];
-  protected readonly order = [['cliques', 'bug', 'janelas', 'apagar', 'faz', 'bug', 'corre'], ['apagar', 'bug', 'cliques', 'janelas', 'bug', 'faz', 'corre', 'erros', 'bug', 'laudos']];
+  protected readonly order = [
+    ['cliques', 'janelas', 'corre', 'faz', 'bug'],
+    ['apagar', 'selecao', 'erros', 'bug', 'cliques'],
+    ['cascata', 'apagar', 'janelas', 'selecao', 'bug'],
+  ];
+  protected readonly plats = [[8, 4], [18, 4]] as const;
+  protected override readonly mood = 0x0a30a0;
   protected readonly tasks: readonly TaskId[] = ['amostras', 'laudos'];
-  protected readonly cries = { cliques: 'CLICA AQUI... E AQUI', bug: 'JURO QUE NÃO FIZ NADA', janelas: 'ABRIU UMAS 40 JANELAS', apagar: 'EXCLUIR? SIM!', faz: 'REFAZ O CADASTRO?', corre: 'VOU CHAMAR ALGUÉM!', erros: 'O QUE DIZ? NÃO LI', laudos: 'ISSO É MEU?' };
+  protected readonly cries = { cliques: 'CLICA AQUI... E AQUI', bug: 'JURO QUE NÃO FIZ NADA', janelas: 'ABRIU UMAS 40 JANELAS', apagar: 'EXCLUIR? SIM!', selecao: 'SELECIONAR TUDO!', cascata: 'GANHEI NO PACIÊNCIA!', faz: 'REFAZ O CADASTRO?', corre: 'VOU CHAMAR ALGUÉM!', erros: 'O QUE DIZ? NÃO LI', laudos: 'ISSO É MEU?' };
   private low = false;
   private exam = 0;
+  /** Janelas quicando: de onde saíram, para que lado e há quantos passos. */
+  private cards: { x: number; dir: number; t: number }[] = [];
 
-  constructor(w: World, bx: number, by: number) { super(w, 95, bx, by, 24, 56); }
-  protected override onStage(w: World): void { w.say(this.who, 'APARECEU "FORMATAR". PARECIA IMPORTANTE, ENTÃO EU CLIQUEI!'); }
+  constructor(w: World, bx: number, by: number) { super(w, 310, bx, by, 24, 56); }
+  protected override onStage(w: World): void { w.say(this.who, this.stage === 2 ? 'APARECEU "FORMATAR". PARECIA IMPORTANTE, ENTÃO EU CLIQUEI!' : 'FICOU TUDO AZUL. BONITO, NÉ? NÃO FUI EU!'); }
+
+  private hop(c: { x: number; dir: number; t: number }): [x: number, y: number] { return [c.x + c.dir * 2.4 * c.t, this.floor - Math.abs(Math.sin(c.t * 0.052)) * 84]; }
+  protected override update(w: World): void {
+    super.update(w);
+    for (const c of this.cards) {
+      const [x, y] = this.hop(c);
+      if (c.t++ % 60 === 59) w.sfx('clique');
+      w.hurtRect(x - 11, y - 15, 22, 14);
+    }
+    this.cards = this.cards.filter(c => Math.abs(this.hop(c)[0] - this.bx - 240) < 270);
+  }
+  protected override clean(w: World): void { super.clean(w); this.cards = []; }
 
   /** Faixa do cadastro que será apagada: a de baixo se pula, a de cima se passa deitado. */
-  private get band(): [y: number, h: number] { return this.low ? [this.floor - 24, 24] : [this.floor - 70, 56]; }
+  private get faixa(): [y: number, h: number] { return this.low ? [this.floor - 24, 24] : [this.floor - 70, 56]; }
 
   protected attack(w: World): void {
     const s2 = this.stage > 1, k = this.t - 40, p = w.near(this.x);
@@ -48,10 +68,21 @@ export class Clicador extends Cliente {
         if (this.t === again) { this.low = !this.low; this.exam = (this.exam + 1) % EXAMS.length; w.sfx('carrega'); }
         const c = this.t < again ? this.t : this.t - again;
         if (c === 60) { w.sfx('laser'); w.shake(3); }
-        if (c >= 60 && c < 76) w.hurtRect(this.bx, this.band[0], 480, this.band[1]);
+        if (c >= 60 && c < 76) w.hurtRect(this.bx, this.faixa[0], 480, this.faixa[1]);
         if (this.t > (s2 ? again + 90 : 90)) this.go('espera');
         break;
       }
+      case 'selecao': // a caixa de seleção se abre em cima de você: saia antes do clique
+        if (this.t % 84 === 1 && this.t < 180) { // só depois que a anterior some: ela taparia a fuga
+          const a = Math.max(this.bx, p.x - 85), b = Math.min(this.bx + 480, p.x + 85); // no canto a caixa encolhe: a distância até a saída é sempre a mesma
+          this.zone({ x: a, y: this.by + 28, w: b - a, h: this.floor - this.by - 28, warn: 68, hold: 12, color: 0x3a7bd5, tip: 'EXCLUIR SELEÇÃO', sfx: 'clique' });
+        }
+        if (this.t > 260) this.go('espera');
+        break;
+      case 'cascata': // a animação de vitória: as janelas quicam pela arena; passe por baixo no alto do pulo
+        if (k >= 0 && k % 44 === 0 && k < 176) { this.cards.push({ x: this.x - this.side * 18, dir: -this.side, t: 0 }); w.sfx('erro'); }
+        if (k > 230) this.go('espera');
+        break;
       case 'corre': this.dash(w, 4.8); break;
     }
   }
@@ -63,6 +94,9 @@ export class Clicador extends Cliente {
   }
   protected override fx(p: Painter): void {
     const k = this.t - 40, c = k % 34;
+    if (this.stage > 2) { p.text(':(', this.bx + 240, this.by + 60, 0xffffff); p.text('O DOUTOR ENCONTROU UM PROBLEMA E NÃO FOI ELE', this.bx + 240, this.by + 74, 0xc0d8ff); }
+    if (this.state === 'cascata' && k < 0) for (let t = 0; t < 190; t += 7) { const [x, y] = this.hop({ x: this.x - this.side * 18, dir: -this.side, t }); if (p.t % 10 < 7) p.rect(x - 1, y - 9, 3, 3, 0xff5050); }
+    for (const q of this.cards) for (let i = 3; i >= 0; i--) { const [x, y] = this.hop({ ...q, t: Math.max(0, q.t - i * 5) }); p.sprite('e_popup', x, y - 8, false, false, i ? 0.35 : 1, 0, 1.4); }
     if (this.state === 'corre' && k < 0 && p.t % 8 < 4) p.rect(this.bx, this.floor - 3, 480, 2, 0xff5050, 0.7);
     if (this.state === 'cliques' && k >= 0 && this.marks.length === 2 && c < 30) {
       const [x, y] = this.marks, r = 14 + Math.max(0, 27 - c) * 0.8, col = c < 27 ? 0xff5050 : 0xffffff;
@@ -74,7 +108,7 @@ export class Clicador extends Cliente {
       p.text(`JANELAS: ${Math.max(0, Math.min(40, Math.floor(k / 4) + 1))}`, this.x, this.y - 76, 0xfff27a);
     }
     if (this.state === 'apagar') {
-      const t = this.t < 110 ? this.t : this.t - 110, [y, h] = this.band;
+      const t = this.t < 110 ? this.t : this.t - 110, [y, h] = this.faixa;
       if (t < 60) { p.rect(this.bx, y, 480, h, 0x3a7bd5, p.t % 10 < 6 ? 0.45 : 0.25); p.text(`EXCLUIR ${EXAMS[this.exam]}`, this.bx + 240, y + h / 2, 0xffffff); }
       else if (t < 76) { p.rect(this.bx, y, 480, h, 0xffffff, 0.6); p.rect(this.bx, y + h / 2 - 1, 480, 3, 0xe04848); }
     }
