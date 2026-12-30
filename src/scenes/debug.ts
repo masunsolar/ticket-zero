@@ -31,7 +31,7 @@ export class DebugMenu {
       { label: () => 'FECHAR', ok: () => { this.open = false; } },
     ]);
   }
-  private get forms(): number { return ['mae', 'supremo'].includes(LEVELS[this.stage].sections.find(s => s.boss)!.boss!) ? 3 : 1; }
+  private get forms(): number { return ({ mae: 3, supremo: 3, sonda: 2 } as Record<string, number>)[LEVELS[this.stage].sections.find(s => s.boss)!.boss!] ?? 1; }
   toggle(): void { this.open = !this.open; }
   draw(p: ScreenPainter): void {
     if (!this.open) return;

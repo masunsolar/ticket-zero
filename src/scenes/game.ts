@@ -204,7 +204,8 @@ export class GameScene extends Phaser.Scene {
     r.stats.continues++;
     r.score = 0;
     for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; p.charge = 100; }
-    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god } } satisfies GameData);
+    // Na luta da Sonda há checkpoint entre as formas, mesmo se a queda seguinte for antes da porta.
+    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god, ...(LEVELS[this.data_.level].fila && { form: this.world.boss?.form ?? this.data_.opts?.form }) } } satisfies GameData);
   }
   /** A fusão volta na forma em que você caiu; na Sexta às 17h59, sempre do começo. */
   private get retryForm(): number { return this.data_.run.diff.id === 'sexta' ? 1 : this.world.boss?.form ?? 1; }

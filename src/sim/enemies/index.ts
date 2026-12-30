@@ -4,7 +4,7 @@ import { cronometro, paciente } from './lab';
 import { jato, laser, matricial, offline } from './printers';
 import { minis, type MiniId } from './mini';
 import { avanca, corre, disjuntor, vigia } from './fundo';
-import { chave, trabalho, travado } from './sonda';
+import { chave, copia, trabalho, travado } from './sonda';
 import { cabo, computador, drone, email, kaua } from './special';
 
 export { Enemy, type EnemyDef } from './base';
@@ -13,7 +13,7 @@ export type EnemyKind =
   | 'jato' | 'laser' | 'matricial' | 'offline'
   | 'drone' | 'kaua' | 'cabo' | 'email' | 'caixote'
   | 'paciente' | 'cronometro' | 'computador'
-  | 'corre' | 'avanca' | 'vigia' | 'disjuntor' | 'chave' | 'trabalho' | 'travado' | MiniId;
+  | 'corre' | 'avanca' | 'vigia' | 'disjuntor' | 'chave' | 'trabalho' | 'travado' | 'copia' | MiniId;
 
 /** Obstáculo da perseguição final: caixote que a esteira arrasta para a boca da Impressora-Mãe. */
 const caixote: EnemyDef = {
@@ -23,5 +23,5 @@ const caixote: EnemyDef = {
 };
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  urgente, naomexi, foto, perguntinha, jato, laser, matricial, offline, drone, kaua, cabo, email, caixote, paciente, cronometro, computador, corre, avanca, vigia, disjuntor, chave, trabalho, travado, ...minis,
+  urgente, naomexi, foto, perguntinha, jato, laser, matricial, offline, drone, kaua, cabo, email, caixote, paciente, cronometro, computador, corre, avanca, vigia, disjuntor, chave, trabalho, travado, copia, ...minis,
 };

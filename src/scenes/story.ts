@@ -114,7 +114,7 @@ export class CreditsScene extends UiScene {
       [`SEGREDOS ENCONTRADOS: ${r.secrets.length}`, W],
       [`PONTOS: ${r.score}${record ? '  NOVO RECORDE!' : ''}`, 0xfff27a], ['', W],
       ['ELENCO', Y], ['TÉO: O SUPORTE', W], ['DUDA: A VOZ DA RAZÃO', W], ['KAUÃ: O MOTIVO', W], ['IMPRESSORA-MÃE: ELA MESMA', W],
-      ['SEU VALDEMAR: NÃO MEXEU EM NADA', W], ['IRRIGAÇÃO INTELIGENTE: DESATUALIZADA', W], ['FIREWALL: LIBEROU TUDO', W], ['SPLIT: NO CONSERTO', W], ['DR. PRAZO: JÁ FOI EMBORA', W], ['DONA URGÊNCIA: ELA MESMA, URGENTE', W], ['SEU SÓ-UM-MINUTINHO: AINDA NA LINHA', W], ['DR. CLIQUEI-EM-TUDO: NÃO FEZ NADA', W], ['A GESTORA: CHEGOU ONTEM', W], ...Object.values(SUPREMOS).map((s): [string, number] => [`${s.name}: ${s.credito}`, W]), ['', W],
+      ['SEU VALDEMAR: NÃO MEXEU EM NADA', W], ['IRRIGAÇÃO INTELIGENTE: DESATUALIZADA', W], ['FIREWALL: LIBEROU TUDO', W], ['SPLIT: NO CONSERTO', W], ['A SONDA: NO AR (POR ENQUANTO)', W], ['TSPRINT: IMPRIMINDO 1 DE 847', W], ['DR. PRAZO: JÁ FOI EMBORA', W], ['DONA URGÊNCIA: ELA MESMA, URGENTE', W], ['SEU SÓ-UM-MINUTINHO: AINDA NA LINHA', W], ['DR. CLIQUEI-EM-TUDO: NÃO FEZ NADA', W], ['A GESTORA: CHEGOU ONTEM', W], ...Object.values(SUPREMOS).map((s): [string, number] => [`${s.name}: ${s.credito}`, W]), ['', W],
       ['ARTE, SOM E CÓDIGO', Y], ['CADA PIXEL E CADA NOTA', W], ['FORAM GERADOS POR CÓDIGO', W], ['', W],
       ['NENHUMA IMPRESSORA FOI FERIDA.', W], ['ALGUMAS MERECIAM.', W], ['', W], ['', W],
       ['FELIZ DIA DO SUPORTE, UNIWARE!', 0x70e070], ['PARA QUEM ATENDE LABORATÓRIO', W], ['O DIA INTEIRO E AINDA DIZ "BOM DIA".', W], ['', W],

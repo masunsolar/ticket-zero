@@ -9,8 +9,8 @@ import { Bullet, type World } from '../src/sim/world';
 
 /** Cópia profunda que mantém as classes. Só vale em salas sem peças de cenário (elas guardam estado em closures). */
 export function cloneWorld(w: World): World {
-  // O que não decide se o golpe acerta (enfeites) ou não muda (fase, blocos) é compartilhado entre as cópias.
-  const seen = new Map<unknown, unknown>([w.level, w.grid, w.run.diff, w.particles, w.floats, w.shots, w.props, w.surfaces, w.sounds].map(o => [o, o]));
+  // O que não decide se o golpe acerta (enfeites) ou não muda (fase) é compartilhado entre as cópias.
+  const seen = new Map<unknown, unknown>([w.level, w.run.diff, w.particles, w.floats, w.shots, w.props, w.surfaces, w.sounds].map(o => [o, o]));
   const copy = (o: unknown): unknown => {
     if (typeof o !== 'object' || o === null) return o;
     const old = seen.get(o);

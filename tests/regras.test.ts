@@ -226,7 +226,7 @@ describe('Konami', () => {
 describe('fases', () => {
   it('são 16, cada uma com checkpoint e um chefe diferente', () => {
     const all = LEVELS.map(compile);
-    expect(new Set(all.map(l => l.boss.id)).size).toBe(15);
+    expect(new Set(all.map(l => l.boss.id)).size).toBe(16);
     for (const l of all) expect(l.checkpoints.length).toBeGreaterThan(0);
   });
   it('partida nova nasce em chão firme em todo checkpoint', () => {

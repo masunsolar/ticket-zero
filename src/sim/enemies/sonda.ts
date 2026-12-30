@@ -121,3 +121,27 @@ export const travado: EnemyDef = {
     if (m === 'folhas' && p.t % 8 < 4) p.rect(e.x - 200, e.y - 7, 170, 2, 0xff5050, 0.7);
   },
 };
+
+/** Cópia da impressora: anda pelo chão e tira cópia de si mesma até acabar o papel. */
+export const copia: EnemyDef = {
+  w: 22, h: 20, hp: 2, score: 0, debris: 'papel', fly: true,
+  init(e, w) { e.dir = w.near(e.x).x < e.x ? -1 : 1; },
+  update(e, w) {
+    if (e.x < w.cam.x + 14) e.dir = 1; else if (e.x > w.cam.x + 340) e.dir = -1;
+    if (isSolid(w.grid.atPx(e.x + e.dir * 14, e.y - 8))) e.dir = -e.dir;
+    const k = e.t % 170;
+    if (k < 130) e.x += e.dir * 0.9; // parada, piscando: vai copiar
+    // shortcut: 4 por vez, para a sala não encher; subir se a luta ficar fácil demais
+    if (k === 169 && w.enemies.items.filter(q => q.active && q.kind === 'copia').length < 4 && e.a++ < 1) {
+      // Sai para o lado oposto ao do Téo: nunca nasce em cima dele.
+      const away = w.near(e.x).x < e.x ? 1 : -1, x = e.x + away * 26;
+      if (x > w.cam.x + 20 && x < w.cam.x + 350 && !isSolid(w.grid.atPx(x, e.y - 8))) { w.spawn('copia', x, e.y); w.sfx('papel'); }
+    }
+    if (e.t > 520) { e.active = false; w.burst(e.x, e.y - 10, 'papel', 10, 2); }
+  },
+  draw(e, p) {
+    const k = e.t % 170;
+    p.foot('copia', e.x, e.y + 1 - (k < 130 && e.t % 12 < 6 ? 1 : 0), e.dir > 0, e.flash > 0 || (k >= 130 && e.a < 1 && e.t % 10 < 4));
+    if (k >= 130 && e.a < 1) p.text('X2', e.x, e.y - 30, 0xff5050);
+  },
+};

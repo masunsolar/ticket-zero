@@ -4,6 +4,7 @@ import { LEVELS } from '../src/data/levels';
 import { RITMO } from '../src/data/ritmo';
 import type { Enemy } from '../src/sim/enemies';
 import { compile } from '../src/sim/level';
+import { luta } from './lutas';
 import { isSolid } from '../src/sim/physics';
 import { noInput } from '../src/sim/types';
 import { World } from '../src/sim/world';
@@ -92,6 +93,14 @@ describe('ordem dos serviços', () => {
     for (let k = 0; k < 300; k++) { p.invuln = 0; const j = k % 96; for (const e of w.enemies.items) if (e.kind !== 'chave') e.active = false; w.step([{ ...noInput(), jumpPressed: j === 45, jump: j >= 45 && j < 70 }]); }
     expect(p.alive).toBe(true);
   });
+  it.each(['G', 'M', 'S', 'L', 'F'] as const)('a arma %s aciona a chave com tiros de verdade', arma => {
+    const w = sala('chave'), o = w.sonda!, p = w.players[0], c = chaves(w)[0]; w.god = true;
+    (o.ordem as number[]).splice(0, 3, 0, 1, 2);
+    p.place(c.x - 34, c.y); p.dir = 1; p.s.weapon = arma;
+    let k = 0;
+    for (; k < 400 && !o.feitos; k++) { for (const e of w.enemies.items) if (e.kind !== 'chave') e.active = false; w.step([{ ...noInput(), fire: true, firePressed: k % 8 === 0 }]); }
+    expect(o.feitos).toBe(1); expect(o.choque).toBe(0);
+  });
   it('a ordem muda de partida para partida', () => {
     expect(new Set(Array.from({ length: 30 }, (_, seed) => mundo({ seed }).sonda!.ordem.join())).size).toBe(6);
   });
@@ -137,5 +146,49 @@ describe('TSPrint', () => {
     roda(w, 3);
     expect(w.arena).toBeNull(); expect(w.belt).toBeLessThan(0);
     expect(new World(lv(), w.run, { checkpoint: w.checkpoint }).belt).toBeGreaterThan(0); // continue religa tudo do zero
+  });
+});
+
+describe('chefe em 2 formas', () => {
+  const passo = (w: World, n: number): void => { for (let k = 0; k < n; k++) { w.step([noInput()]); w.sounds.length = 0; } };
+  it('só o LED vermelho leva dano; no TSPrint, só a bandeja aberta', () => {
+    const w = luta(N), b = w.boss!; w.god = true;
+    b.go('cabos'); passo(w, 1);
+    expect(b.boxes.map(h => h.weak).filter(Boolean)).toHaveLength(1);
+    b.go('espera'); passo(w, 1);
+    expect(b.boxes.map(h => h.weak)).toEqual([false, true, true, true]);
+    b.startAt(2, w); passo(w, 82);
+    expect([b.state, b.boxes.filter(h => h.on && h.weak).length]).toEqual(['bandeja', 1]);
+    b.go('laudos'); passo(w, 1);
+    expect(b.boxes.some(h => h.on && h.weak)).toBe(false);
+  });
+  it('a Sonda cai, "resolvido!" fica 2 segundos, o TSPrint levanta; só ele encerra a fase', () => {
+    const w = luta(N), b = w.boss!; w.god = true;
+    w.foeShot('pacote', w.cam.x + 200, 100, 0, 0);
+    b.hp = 0; passo(w, 1);
+    expect([w.state, b.form, b.name, b.state, w.foeShots.count()]).toEqual(['boss', 2, 'TSPRINT', 'resolvido', 0]);
+    passo(w, 118); expect(b.state).toBe('resolvido');
+    passo(w, 3); expect(b.state).toBe('levanta');
+    expect(b.progress).toBeCloseTo(0.5);
+    passo(w, 90); b.hp = 0; passo(w, 2);
+    expect(w.state).toBe('clear');
+  });
+  it('continue volta direto na forma em que caiu', () => {
+    const w = luta(N, 2);
+    expect([w.boss!.form, w.boss!.hp]).toEqual([2, w.boss!.maxHp]);
+  });
+  it('pacote apagado não fere; aceso, fere', () => {
+    const w = luta(N), p = w.players[0], tiro = (life: number): boolean => { p.invuln = 0; w.foeShots.clear(); w.foeShot('pacote', p.x, p.y - 12, 0, 0); for (const s of w.foeShots.items) if (s.active) s.life = life; passo(w, 1); return p.alive; };
+    expect(tiro(60)).toBe(true); expect(tiro(20)).toBe(false);
+  });
+  it('cópias têm limite e acabam; cair em cima de um atolamento não prende', () => {
+    const w = luta(N, 2), p = w.players[0]; w.god = true; w.boss!.go('bandeja');
+    w.spawn('copia', w.cam.x + 300, 224); let max = 0;
+    for (let k = 0; k < 1500; k++) { w.boss!.t = 0; passo(w, 1); max = Math.max(max, w.enemies.items.filter(e => e.active && e.kind === 'copia').length); }
+    expect(max).toBeGreaterThan(1); expect(max).toBeLessThanOrEqual(4);
+    p.place(w.cam.x + 100, 224); w.boss!.go('bandeja');
+    const j = w.spawn('trabalho', w.cam.x + 200, 56); for (let k = 0; k < 200; k++) { w.boss!.t = 0; passo(w, 1); }
+    expect(j.state).toBe(3);
+    p.x = j.x; w.sonda!.renasceu(w); expect(j.active).toBe(false); expect(isSolid(w.grid.atPx(p.x, 215))).toBe(false);
   });
 });

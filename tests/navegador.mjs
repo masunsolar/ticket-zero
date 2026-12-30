@@ -172,6 +172,30 @@ async function final() {
   check('lutas finais sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
+/** Fase da Sonda: pausa congela a fila; continue zera fila, serviços e esteira e volta à forma em que o Téo caiu. */
+async function sonda() {
+  const { browser, page, errors } = await open();
+  const cai = () => world(page, w => { const p = w.players[0]; w.god = false; p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
+  const reabre = async () => { await page.waitForFunction(() => window.__game.scene.getScene('jogo').over, null, { timeout: 8000 }); await page.waitForTimeout(700); await page.keyboard.press('Enter', { delay: 40 }); await page.waitForFunction(() => !window.__game.scene.getScene('jogo').over, null, { timeout: 5000 }); await page.waitForTimeout(300); };
+  await jump(page, 11, { checkpoint: 3 }); await page.waitForTimeout(600);
+  await world(page, w => { w.sonda.fila = 0.5; w.sonda.feitos = 2; w.belt = -0.5; });
+  await page.keyboard.press('Escape', { delay: 40 }); await page.waitForTimeout(200);
+  const a = await world(page, w => [w.tick, w.sonda.fila]); await page.waitForTimeout(500);
+  const b = await world(page, w => [w.tick, w.sonda.fila]);
+  check('sonda: pausa congela a fila', a.join() === b.join() && a[1] >= 0.5, `${a} -> ${b}`);
+  await page.keyboard.press('Escape', { delay: 40 }); await page.waitForTimeout(200);
+  await cai(); await reabre();
+  const r = await world(page, w => ({ fila: w.sonda.fila < 0.05, feitos: w.sonda.feitos, esteira: w.belt > 0, cp: w.checkpoint }));
+  check('sonda: continue zera fila, serviços e esteira', r.fila && r.feitos === 0 && r.esteira && r.cp === 3, JSON.stringify(r));
+  await jump(page, 11, { checkpoint: 4, form: 2 }); await page.waitForTimeout(400);
+  const entra = () => world(page, w => { const a = w.level.boss; w.cam.x = a.x; w.players[0].place(a.x + 100, a.y + 222); });
+  await entra(); await page.waitForFunction(() => window.__game.scene.getScene('jogo').world.boss, null, { timeout: 5000 });
+  await cai(); await reabre(); await entra();
+  await page.waitForFunction(() => window.__game.scene.getScene('jogo').world.boss, null, { timeout: 5000 });
+  check('sonda: continue volta na forma 2', await world(page, w => w.boss.form) === 2);
+  check('sonda sem erro', !errors.length, errors.join('|')); await browser.close();
+}
+
 async function custo() {
   // Forma 2 da fusão, todos os ataques emendados, com o pool de tiros no limite: a cena mais cheia do jogo.
   await cheia('tempestade', 15, 0, w => {
@@ -180,6 +204,8 @@ async function custo() {
     w.step = i => { w.boss.hp = w.boss.maxHp * 0.45; return step(i); };
   }, { retry: true, form: 2 });
   await cheia('fase final', 12, 2);
+  // TSPrint em pé, com cópias, atolamentos e laudos na tela.
+  await cheia('tsprint', 11, 4, w => { const a = w.level.boss, no = { x: 0, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }; w.cam.x = a.x; w.players[0].place(a.x + 100, a.y + 222); for (let k = 0; k < 300 && !w.boss; k++) w.step([no]); w.bossIntro = 0; w.boss.dyingStep = () => {}; const step = w.step.bind(w); w.step = i => { w.boss.hp = w.boss.maxHp * 0.45; return step(i); }; }, { retry: true, form: 2 });
   // Luta com a Gestora no terceiro estágio e o piso desmoronando e voltando o tempo todo.
   await cheia('clientes', 10, 1, w => {
     w.bossIntro = 0;
@@ -329,7 +355,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, mouse, toque, menus, chefes, codigo, progresso, gamepad, velocidade, final, custo, vazamento };
+const all = { teclas, mouse, toque, menus, chefes, codigo, progresso, gamepad, velocidade, final, sonda, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

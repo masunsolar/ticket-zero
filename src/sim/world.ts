@@ -8,7 +8,7 @@ import { Pool } from './pool';
 import { Sonda } from './sonda';
 import { makeProp, type Prop, type Surface } from './props';
 import { Rng } from './rng';
-import { FOE_SHOTS, type FoeShot } from './shots';
+import { apagado, FOE_SHOTS, quase, type FoeShot } from './shots';
 import { Bugs } from './bugs';
 import { ENERGY, type BuffId } from './energy';
 import { PLAYER_SHOTS, randomDrop, WEAPONS, type PlayerShot } from './weapons';
@@ -672,7 +672,7 @@ export class World {
         b.active = false;
         p.parry(this);
       }
-      if (!b.active) continue;
+      if (!b.active || ('some' in d && apagado(b.life))) continue;
       for (const p of this.players) if (p.alive && p.invuln <= 0 && overlap(box, p.hurt)) { b.active = false; this.hurtPlayer(p); }
     }
   }
@@ -779,7 +779,10 @@ export class World {
     // Quem gruda no jogador é desenhado por cima dele.
     for (const e of this.enemies.items) if (e.active && e.kind === 'perguntinha') { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
     for (const b of this.shots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(PLAYER_SHOTS[b.kind].frame, b.x, b.y, false, false, 1, b.rot, this.front ? scaleAt(b.y) : 1); }
-    for (const b of this.foeShots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(FOE_SHOTS[b.foe].frame, b.x, b.y, b.vx < 0, false, 1, b.rot, this.front ? scaleAt(b.y) : 1); }
+    for (const b of this.foeShots.items) if (b.active) {
+      const off = 'some' in FOE_SHOTS[b.foe] && apagado(b.life);
+      p.at(b.px, b.py, b.x, b.y); p.sprite(FOE_SHOTS[b.foe].frame, b.x, b.y, b.vx < 0, off && quase(b.life) && b.life % 4 < 2, off ? 0.3 : 1, b.rot, this.front ? scaleAt(b.y) : 1);
+    }
     for (const q of this.particles.items) if (q.active) {
       p.at(q.px, q.py, q.x, q.y);
       p.rect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size, q.color, Math.min(1, (q.life / q.max) * 2));

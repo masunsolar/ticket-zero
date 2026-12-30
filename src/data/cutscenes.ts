@@ -93,6 +93,10 @@ export const CUTSCENES: Shot[][] = [
       lines: [['duda', 'A SONDA. O CLIENTE USA COMO SE FOSSE DELE, MAS O SERVIDOR É NOSSO. CAIU UMA, CAIU PRA TODO MUNDO.'], ['teo', 'E O TSPRINT?'], ['duda', 'UMA TRAGÉDIA DE CADA VEZ, TÉO.']] },
   ],
   [
+    { bg: 'sonda', title: 'TICKET #852 FECHADO', sfx: 'liberado', actors: [{ f: 'tsprint1', x: 330, y: 176 }, { f: 'teo_calmo', x: 150, y: 176, n: 2 }],
+      lines: [['duda', 'SONDA NO AR, FILA ANDANDO, TELEFONE QUIETO. FECHA O TICKET.'], ['teo', '*TICKET FECHADO. SOLUÇÃO: "REINICIADO TUDO, NA ORDEM"*']] },
+    { bg: 'sonda', title: '1 NOVA MENSAGEM', sfx: 'telefone', actors: [{ f: 'd_fone', x: 330, y: 176, n: 2 }, { f: 'd_monitor', x: 400, y: 176, n: 2 }, { f: 'teo_calmo', x: 170, y: 176, n: 2 }],
+      lines: [['cliente', 'IMPRIMIU, MAS SAIU EM BRANCO.'], ['teo', '...'], ['duda', 'NÃO OLHA PRA MIM. O TONER É DA IMPRESSORA-MÃE.']] },
     { bg: 'nucleo', actors: [{ f: 'mae_cab0', x: 330, y: 150 }, { f: 'teo_f_stand', x: 130, y: 176, n: 2 }], shake: true, sfx: 'rugido',
       lines: [['mae', 'ERRO 0X851: TÉCNICO PERSISTENTE.'], ['duda', 'É A ENTRADA DO NÚCLEO. DAQUI PRA FRENTE O RÁDIO CHIA.'], ['teo', 'DUDA, SE EU NÃO VOLTAR... NÃO DEIXA O KAUÃ COM A SENHA DE ADMIN.']] },
   ],

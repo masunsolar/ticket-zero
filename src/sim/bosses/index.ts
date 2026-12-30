@@ -12,11 +12,12 @@ import { Irriga } from './irriga';
 import { Mae } from './mae';
 import { Minutinho } from './minutinho';
 import { Prazo } from './prazo';
+import { SondaCaida } from './sonda';
 import { Split } from './split';
 import { Urgencia } from './urgencia';
 import { Valdemar } from './valdemar';
 
 export type { Boss } from './base';
-const BOSSES = { valdemar: Valdemar, impressauro: Impressauro, hidra: Hidra, prazo: Prazo, mae: Mae, urgencia: Urgencia, minutinho: Minutinho, clicador: Clicador, gestora: Gestora, gaucho: Gaucho, exigente: Exigente, supremo: Supremo, irriga: Irriga, firewall: Firewall, split: Split };
+const BOSSES = { valdemar: Valdemar, impressauro: Impressauro, hidra: Hidra, prazo: Prazo, mae: Mae, urgencia: Urgencia, minutinho: Minutinho, clicador: Clicador, gestora: Gestora, gaucho: Gaucho, exigente: Exigente, supremo: Supremo, irriga: Irriga, firewall: Firewall, split: Split, sonda: SondaCaida };
 export type BossId = keyof typeof BOSSES;
 export const makeBoss = (id: BossId, w: World, bx: number, by: number): Boss => new BOSSES[id](w, bx, by);

@@ -17,7 +17,7 @@ npm run dev
 | `npm run dev` | Servidor de desenvolvimento, com menu de debug em **F2** |
 | `npm run build` | Checa os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` para conferir. Abrir o `index.html` direto do disco não funciona: módulos JS exigem HTTP |
-| `npm test` | Regras, robô que atravessa as 15 fases e prova de esquiva dos chefes finais (Node, 1 a 2 minutos) |
+| `npm test` | Regras, robô que atravessa as 16 fases e prova de esquiva dos chefes finais (Node, 1 a 2 minutos) |
 
 Testes no navegador (precisam do Playwright, que não vem instalado para manter o projeto leve). Com
 o `npm run dev` ligado:
@@ -66,6 +66,7 @@ drone de tempos em tempos.
 | E | Monstrão 220V (raro) | 10 s com velocidade e cadência bem maiores; encostar derruba inimigos comuns. Depois, 2 s de ressaca |
 | A | Touro Alado (raro) | 10 s voando. No fim, plana até um chão seguro |
 | V | Crachá | Mais uma vida (Almoxarifado, Reunião, Núcleo e Gestora) |
+| F5 | Atualizar | Limpa os inimigos comuns da tela e poupa chefes (A Sonda Caiu) |
 | R | Já tentou reiniciar? | Limpa a tela (Núcleo de Impressão) |
 
 Só um energético vale por vez: pegar outro substitui. O tempo aparece abaixo da barra de especial e
@@ -93,6 +94,30 @@ Todos também usam:
 
 **CHEFES: OS CLIENTES**, no menu, joga só essas lutas e não mexe no progresso da campanha. Em
 desenvolvimento, **F2** vai direto a qualquer chefe e entrega qualquer item.
+
+## A Sonda Caiu (fase 8 da campanha)
+
+Fica entre a Gestora e o Núcleo de Impressão. A Sonda é usada pelo cliente, mas o servidor é nosso: quando
+ela cai, todos os telefones tocam. Tudo é inventado e simulado: a fase não se conecta a nada.
+
+**Fila de chamados** (barra no topo): sobe sozinha e desce quando você derrota clientes ou religa um serviço.
+Se encher, custa uma vida e volta ao checkpoint com a barra zerada. Ela para em salas travadas e no chefe,
+para não punir quem está aprendendo uma luta.
+
+| Trecho | O que tem |
+|---|---|
+| Navegador | Abas que piscam e fecham, paredes de "tempo de conexão esgotado", item **F5** |
+| App | Plataformas que param de responder, círculos de carregamento que cortam, telas brancas |
+| Sala do servidor | Três chaves: acerte 3 tiros em cada uma, **na ordem do painel**. Errou, vem choque (pule) e a sala recomeça |
+| TSPrint | Esteira ao contrário e o primeiro trabalho da fila, travado. Destrua-o e religue o serviço |
+
+| Chefe | Como luta | Ponto fraco |
+|---|---|---|
+| Forma 1: A Sonda Caída | Cabos do chão e da parede, pacotes que somem e voltam, onda de "reiniciando" | LEDs **vermelhos** |
+| Forma 2: TSPrint | Leques de laudos, atolamentos que viram parede, cópias que tiram cópia | Bandeja **aberta**, entre os ataques |
+
+Usar continue depois do "resolvido!" volta direto na forma 2. O ritmo da fila por dificuldade fica em
+`src/data/ritmo.ts` (`fila`, em passos de 1/60 s até encher, e `atendido`, quanto cada cliente alivia).
 
 ## Três jeitos novos de jogar
 
@@ -135,7 +160,7 @@ menos em Sexta às 17h59, que recomeça da primeira.
 
 Os três são caricaturas inventadas. Se um nome lembrar alguém de verdade, troque antes de compartilhar.
 
-**F2** (em desenvolvimento) vai direto a qualquer chefe; na Impressora-Mãe e no Chamado Supremo, ← →
+**F2** (em desenvolvimento) vai direto a qualquer chefe; na Impressora-Mãe, na Sonda e no Chamado Supremo, ← →
 escolhe a forma.
 
 ## Arquitetura
@@ -227,6 +252,11 @@ prova que a saída existe, não que ela é fácil de enxergar: para isso é prec
 
 **Armadilha é função do tempo.** Cada peça guarda só o passo em que foi acionada e calcula o resto a partir
 daí. Não há `setTimeout`, então morrer, pausar ou reiniciar não deixa nada agendado.
+
+**Chaves são inimigos, atolamentos são chão.** A chave de serviço é um inimigo que não ataca: já sabia levar
+tiro de qualquer arma e segurar a porta da sala, então não precisou de código novo para isso. O trabalho
+atolado faz o contrário: ao parar, escreve quatro blocos na grade, e a física o trata como parede. Ao ser
+destruído, apaga os mesmos quatro.
 
 **Câmera lenta fora da simulação.** No golpe final, quem desacelera é o relógio da cena, que entrega menos
 tempo ao acumulador. A física continua em passos de 1/60 s, e a interpolação mantém o movimento liso.

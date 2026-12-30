@@ -26,6 +26,11 @@ export const FOE_SHOTS = {
   sinal: { frame: 'e_sinal', w: 10, h: 10, g: 0, r: 0, splash: 'faisca' },
   gota: { frame: 'e_gota', w: 7, h: 9, g: 0.12, r: 0, splash: 'agua' },
   gelo: { frame: 'e_gelo', w: 9, h: 9, g: 0, r: 0.1, splash: 'agua' },
+  /** Pacote perdido: some e volta. Apagado, não fere; o contorno mostra por onde ele segue. */
+  pacote: { frame: 'e_pacote', w: 10, h: 10, g: 0, r: 0, splash: 'pixel', some: true },
   onda: { frame: 'e_onda', w: 12, h: 12, g: 0, r: 0, splash: 'papel' },
 } as const;
+/** Tiro que some está apagado neste instante? `quase` = prestes a voltar. */
+export const apagado = (life: number): boolean => life % 70 >= 38;
+export const quase = (life: number): boolean => life % 70 >= 38 && life % 70 < 50;
 export type FoeShot = keyof typeof FOE_SHOTS;

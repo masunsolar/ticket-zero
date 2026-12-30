@@ -63,6 +63,8 @@ export class Sonda {
   renasceu(w: World): void {
     this.fila = 0;
     this.avisou = false;
+    // Um trabalho pode ter atolado onde o Téo vai voltar.
+    for (const e of w.enemies.items) if (e.active && e.kind === 'trabalho' && Math.abs(e.x - w.players[0].x) < 40) w.killEnemy(e);
     if (!this.estourou) return;
     this.estourou = false;
     const p = w.players[0], at = w.checkpoint >= 0 ? w.level.checkpoints[w.checkpoint] : w.level.start, c = w.cam;

@@ -75,6 +75,6 @@ export const sonda: LevelData = {
       decor: [['d_rack', 4, 14], ['d_monitor', 13, 14]],
       radio: [[4, 'duda', 'OS SERVIÇOS SUBIRAM E A SONDA NÃO. ELA TÁ ATRÁS DESSA PORTA, E ACORDOU DE MAU HUMOR.']],
     },
-    { size: 30, boss: 'impressauro', tiles: [['#', 0, 14, 30, 3], ['=', 5, 11, 4], ['=', 14, 11, 4]] },
+    { size: 30, boss: 'sonda', tiles: [['#', 0, 14, 30, 3], ['=', 5, 11, 4], ['=', 14, 11, 4]] },
   ],
 };
