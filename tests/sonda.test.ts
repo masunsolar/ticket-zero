@@ -11,7 +11,7 @@ import { World } from '../src/sim/world';
 const N = LEVELS.findIndex(l => l.fila), lv = (): ReturnType<typeof compile> => compile(LEVELS[N]);
 const mundo = (o = {}, diff = 1): World => new World(lv(), newRun(DIFFICULTIES[diff]), o);
 /** Passos sem ninguém para atrapalhar. */
-const parado = (w: World, n: number): void => { for (let k = 0; k < n; k++) { for (const e of w.enemies.items) if (e.kind !== 'chave') e.active = false; w.foeShots.clear(); w.step([noInput()]); w.sounds.length = 0; } };
+const parado = (w: World, n: number): void => { for (let k = 0; k < n; k++) { for (const e of w.enemies.items) if (e.kind !== 'chave' && e.kind !== 'travado') e.active = false; for (const e of w.enemies.items) if (e.kind === 'travado') e.t = 0; w.foeShots.clear(); w.step([noInput()]); w.sounds.length = 0; } };
 /** Entra na sala de número `i` da fase, a partir do checkpoint dela. */
 function sala(kind: string): World {
   const l = lv(), a = l.arenas.findIndex(z => z.waves.flat().some(f => f.kind === kind));
@@ -105,5 +105,37 @@ describe('conexão esgotada', () => {
     expect(fechou).toBe(0);
     p.place(s.x * 16 - 60, 224); parado(w, 200);
     expect(isSolid(w.grid.at(s.x, 13)) || w.tick % 210 < 90).toBe(true);
+  });
+});
+
+describe('TSPrint', () => {
+  const trava = (): World => { const w = sala('travado'); w.god = true; return w; };
+  const solidas = (w: World): number => { const x = w.level.arenas.at(-1)!.x / 16; let n = 0; for (let c = x; c < x + 32; c++) for (let r = 0; r < 14; r++) if (isSolid(w.grid.at(c, r))) n++; return n; };
+  const roda = (w: World, n: number): void => { for (let k = 0; k < n; k++) { w.foeShots.clear(); w.step([noInput()]); w.sounds.length = 0; } };
+  it('a esteira empurra o Téo; o trabalho cai com aviso, anda nela e vira bloco; quebrar devolve o espaço', () => {
+    const w = trava(), p = w.players[0]; p.place(w.cam.x + 300, 224); const x = p.x; parado(w, 60); expect(p.x).toBeLessThan(x - 30);
+    p.place(w.cam.x + 400, 224);
+    const j = w.spawn('trabalho', w.cam.x + 300, 56); parado(w, 0);
+    for (let k = 0; k < 40; k++) { w.step([noInput()]); expect(j.state).toBe(0); }
+    for (let k = 0; k < 300 && j.state < 3; k++) w.step([noInput()]);
+    expect([j.state, solidas(w)]).toEqual([3, 4]); expect(j.x).toBeLessThan(w.cam.x + 260);
+    for (let k = 0; k < 5; k++) w.damage(j, 1);
+    expect([j.active, solidas(w)]).toEqual([false, 0]);
+  });
+  it('não vira bloco em cima do Téo', () => {
+    const w = trava(), p = w.players[0], j = w.spawn('trabalho', w.cam.x + 420, 56);
+    for (let k = 0; k < 350; k++) { p.place(j.x, 224); w.step([noInput()]); }
+    expect(j.state).toBe(2); expect(solidas(w)).toBe(0);
+  });
+  it('só passa quem destrói o trabalho travado e religa o serviço; nada fica para trás', () => {
+    const w = trava(), t = w.enemies.items.find(e => e.kind === 'travado' && e.active) ?? w.spawn('travado', w.cam.x + 440, 224); t.arena = true;
+    roda(w, 700); expect(w.arena).not.toBeNull();
+    w.damage(t, 999); expect(solidas(w)).toBe(0);
+    roda(w, 120); expect(w.arena).not.toBeNull(); expect(w.belt).toBeGreaterThan(0);
+    const c = chaves(w)[0]; expect(c.param).toBe('ts');
+    for (let k = 0; k < 3; k++) { c.t = 10; w.damage(c, 1); }
+    roda(w, 3);
+    expect(w.arena).toBeNull(); expect(w.belt).toBeLessThan(0);
+    expect(new World(lv(), w.run, { checkpoint: w.checkpoint }).belt).toBeGreaterThan(0); // continue religa tudo do zero
   });
 });

@@ -53,6 +53,22 @@ export const sonda: LevelData = {
       radio: [[2, 'duda', 'TRÊS SERVIÇOS FORA. LIGA NA ORDEM DO PAINEL, SENÃO ELE DÁ CHOQUE E COMEÇA DE NOVO.']],
       arena: [[['chave', 5.5, 11, '0'], ['chave', 15.5, 9, '1'], ['chave', 26.5, 11, '2'], ['urgente', 31, 14], ['foto', 29, 14]]],
     },
+    { // corredor da fila de impressão: a esteira empurra para trás
+      size: 48,
+      tiles: [['#', 0, 14, 4, 3], ['<', 4, 14, 15, 3], ['#', 11, 12, 2, 2], ['#', 19, 14, 3, 3], ['<', 25, 14, 14, 3], ['#', 36, 12, 2, 2], ['#', 39, 14, 9, 3], ['=', 29, 11, 4]],
+      props: [{ t: 'goteira', x: 8, y: 2, period: 180 }, { t: 'queda', x: 15, y: 2, len: 12, skin: 'laudos' }, { t: 'torreta', x: 35, y: 12.5, dir: -1, period: 240 }, { t: 'queda', x: 42, y: 2, len: 12, skin: 'toner' }],
+      foes: [['urgente', 9, 14], ['jato', 20, 14], ['matricial', 37, 12], ['foto', 31, 11], ['drone', 22, 6, 'E'], ['urgente', 44, 14]],
+      decor: [['trabalho', 12, 14], ['trabalho', 37, 14], ['d_cartucho', 2, 14], ['d_monitor', 45, 14]],
+      signs: [[5, 6, 'ESTEIRA AO CONTRÁRIO:\nNÃO PARE']],
+      radio: [[3, 'duda', 'TSPRINT. A FILA DE IMPRESSÃO TÁ PARADA DESDE O PRIMEIRO TRABALHO. LITERALMENTE.']],
+    },
+    { // o trabalho travado e a chave do serviço
+      size: 32, checkpoint: [2, 14],
+      tiles: [['#', 0, 14, 4, 3], ['<', 4, 14, 20, 3], ['#', 24, 14, 8, 3], ['=', 6, 11, 4], ['=', 15, 11, 4]],
+      decor: [['d_cartucho', 2, 14], ['d_cartucho2', 31, 14]],
+      radio: [[2, 'duda', 'ACHOU! DESTRÓI ESSE TRABALHO. SE OUTRO ATOLAR NO CAMINHO, ATIRA NELE TAMBÉM.']],
+      arena: [[['travado', 27.5, 14]], [['chave', 27.5, 14, 'ts']]],
+    },
     {
       size: 18, checkpoint: [9, 14], tiles: [['#', 0, 14, 18, 3]],
       foes: [['drone', 3, 6, 'M'], ['drone', 6, 7, 'F5']],
