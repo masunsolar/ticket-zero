@@ -1,4 +1,5 @@
 import type { BugId } from '../bugs';
+import { T } from '../physics';
 import type { Surface } from '../props';
 import type { Painter, Who } from '../types';
 import type { World } from '../world';
@@ -22,9 +23,13 @@ const ERRORS = ['ERRO 0X8007', 'ÊXITO: NÃO', 'SEM ERROS', 'NULL: NULO', 'VOLTE
 export abstract class Cliente extends Boss {
   abstract readonly who: Who;
   protected abstract readonly lines: readonly string[];
-  /** Sequência de ataques por estágio. */
+  /** Ataques de cada fase, sem ordem fixa. */
   protected abstract readonly order: readonly (readonly string[])[];
   protected abstract readonly tasks: readonly TaskId[];
+  /** Plataformas da arena [coluna, largura]: cai uma a cada troca de fase. */
+  protected abstract readonly plats: readonly (readonly [number, number])[];
+  /** Penumbra da última fase. */
+  protected readonly mood: number = 0x400818;
   /** Fala do balão durante o aviso de cada ataque. */
   protected abstract readonly cries: Record<string, string>;
   /** Título do minidesafio. */
@@ -36,7 +41,7 @@ export abstract class Cliente extends Boss {
   private n = 0;
   private said = 0;
   private asked = 0;
-  private bag: BugId[] = [];
+  private bugBag: BugId[] = [];
   private readonly blocks: Block[];
 
   constructor(w: World, hp: number, bx: number, by: number, bodyW: number, bodyH: number) {
@@ -51,6 +56,7 @@ export abstract class Cliente extends Boss {
     }
     this.sync();
   }
+  protected override setup(w: World): void { const q = this.plats[this.stage - 2]; if (q) this.tiles(w, q[0], 11, q[1], T.EMPTY); }
   protected sync(): void { const b = this.boxes[0]; b.x = this.x; b.y = this.y; }
 
   // ---------------------------------------------------------------- roteiro da luta
@@ -62,22 +68,25 @@ export abstract class Cliente extends Boss {
     if (this.state === 'espera') {
       if (this.t === 1 && !w.radio && this.n % 3 === 0) { w.say(this.who, this.lines[this.said % this.lines.length]); this.said++; }
       // Com um bug no ar o cliente dá mais folga: um problema impossível por vez.
-      if (this.t > this.wait(w, [60, 42, 34][this.stage - 1] * (w.bugs.kind ? 1.6 : 1))) this.next(w);
+      if (this.t > this.wait(w, [60, 44, 34, 28][this.stage - 1] * (w.bugs.kind ? 1.6 : 1))) this.next(w);
     } else this.common(w);
     this.sync();
   }
   private next(w: World): void {
     const o = this.order[this.stage - 1];
-    let s = o[this.n++ % o.length];
-    for (let i = 0; i < o.length && ((s === 'faz' && this.task) || (s === 'bug' && w.bugs.kind)); i++) s = o[this.n++ % o.length];
+    let s = this.pick(w, o);
+    this.n++;
+    // Um minidesafio e um bug por vez; `bug` e `faz` nunca são a lista inteira. Seleção ou lupa com o chão caindo, ou lupa com computador no caminho, não teriam saída; e os controles não podem desinverter no meio do 'apagar'.
+    const cheio = w.enemies.items.some(e => e.active && e.kind === 'computador');
+    while ((s === 'lupa' && cheio) || (s === 'faz' && this.task) || (['bug', 'selecao', 'lupa', 'apagar'].includes(s) && w.bugs.kind)) s = this.pick(w, o);
     this.go(s);
   }
   private common(w: World): void {
     const p = w.near(this.x), k = this.t - ARM;
     switch (this.state) {
       case 'laudos': // vão altos e voltam baixos
-        if (k >= 0 && k % 28 === 0 && k < 28 * (this.stage + 1)) { w.foeShot('laudo', this.x - this.side * 18, this.floor - 40, -this.side * (4.6 - (k / 28) * 0.7), 0.12); w.sfx('papel'); }
-        if (k > 28 * (this.stage + 2)) this.go('espera');
+        if (k >= 0 && k % 28 === 0 && k < 28 * Math.min(3, this.stage + 1)) { w.foeShot('laudo', this.x - this.side * 18, this.floor - 40, -this.side * (4.6 - (k / 28) * 0.7), 0.12); w.sfx('papel'); }
+        if (k > 28 * Math.min(4, this.stage + 2)) this.go('espera');
         break;
       case 'pilhas':
         if (this.t === 1) this.marks = [p.x, p.x - 100, p.x + 100].map(x => Math.max(this.bx + 40, Math.min(this.bx + 440, x)));
@@ -85,14 +94,14 @@ export abstract class Cliente extends Boss {
         if (k > 30) this.go('espera');
         break;
       case 'erros':
-        if (this.t === 1) { this.addWindows(w, this.stage + 1); w.sfx('erro'); }
+        if (this.t === 1) { this.addWindows(w, Math.min(3, this.stage + 1)); w.sfx('erro'); }
         if (k > 20) this.go('espera');
         break;
       case 'bug':
         if (k === 0) {
           // Saco embaralhado: todos aparecem antes de algum repetir.
-          if (!this.bag.length) this.bag = ['invertido', 'planilha', 'clones', 'gravidade', 'travado'];
-          w.bugs.start(w, this.bag.splice(Math.floor(w.rng.next() * this.bag.length), 1)[0]);
+          if (!this.bugBag.length) this.bugBag = ['invertido', 'planilha', 'clones', 'gravidade', 'travado'];
+          w.bugs.start(w, this.bugBag.splice(Math.floor(w.rng.next() * this.bugBag.length), 1)[0]);
         }
         if (k > 60) this.go('espera');
         break;
@@ -118,7 +127,7 @@ export abstract class Cliente extends Boss {
   private addBlock(kind: 'pilha' | 'janela', x: number, y: number): void {
     const b = this.blocks.find(q => !q.kind);
     if (!b) return; // arena cheia: melhor faltar um obstáculo do que sobrar
-    b.kind = kind; b.x = x; b.y = y; b.t = 0; b.hp = kind === 'pilha' ? 4 : 1;
+    b.kind = kind; b.x = x; b.y = y; b.t = 0; b.hp = kind === 'pilha' ? 4 : 0.3; // qualquer tiro fecha a janela
   }
   protected addWindows(w: World, n: number): void {
     const cols = [90, 170, 250, 330, 400].filter(x => Math.abs(this.bx + x - this.x) > 70 && this.blocks.every(b => !b.kind || Math.abs(b.x - this.bx - x) > 60));
@@ -201,17 +210,19 @@ export abstract class Cliente extends Boss {
       w.float('TAREFA FEITA! +ESPECIAL', p.x, p.y - 44);
     } else if (k.t >= k.max) {
       this.task = null;
-      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.08);
+      this.heal(this.maxHp * 0.04);
       w.sfx('erro');
       w.float('NÃO FEZ? +VIDA PRO CLIENTE', this.x, this.y - 90);
     }
   }
 
-  override dyingStep(w: World): void {
+  protected override clean(w: World): void {
+    super.clean(w);
     this.task = null;
     for (const b of this.blocks) { b.kind = null; b.surface.on = false; }
-    super.dyingStep(w);
+    this.stepBlocks(w); // desliga também as caixas de colisão
   }
+  override dyingStep(w: World): void { this.clean(w); super.dyingStep(w); }
 
   // ---------------------------------------------------------------- desenho
 
@@ -221,7 +232,9 @@ export abstract class Cliente extends Boss {
   protected warn(p: Painter, x: number, y = this.floor - 8): void { if (p.t % 10 < 6) p.text('!', x, y, 0xff5050); }
 
   draw(p: Painter, w: World): void {
+    if (this.stage === this.stages) this.dark(p, this.mood, 0.35);
     this.body(p, w, this.flash > 0);
+    if (this.stage > 1) this.sparks(p, this.x, this.y - 32, this.stage * 2 - 2);
     if (w.state !== 'boss') return;
     if (this.t < ARM + 8 && this.cries[this.state]) p.bubble(this.cries[this.state], Math.max(this.bx + 90, Math.min(this.bx + 390, this.x)), this.y - 84);
     if (this.state === 'pilhas' && this.t < ARM) for (const x of this.marks) { this.warn(p, x, 72); p.rect(x - 10, this.floor - 2, 20, 2, 0xff5050, 0.8); }

@@ -379,7 +379,9 @@ export class Player implements Body {
       }
     }
     if (!this.special) return;
+    w.special = this.special.boss ?? 1;
     this.special.tick(w, this.index, this.muzzle(i), this.specialT);
+    w.special = 0;
     if (++this.specialT >= this.special.steps) this.special = null;
   }
 

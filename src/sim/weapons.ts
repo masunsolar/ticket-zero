@@ -14,7 +14,7 @@ export interface Weapon {
   sfx: string;
   fire(w: World, owner: number, s: Shot): void;
   /** Botão direito: `tick` roda por `steps` passos, com t a partir de 0. */
-  special: { name: string; steps: number; tick(w: World, owner: number, s: Shot, t: number): void };
+  special: { name: string; steps: number; /** Fração do dano em chefes: as ondas em volta acertariam todas de perto. */ boss?: number; tick(w: World, owner: number, s: Shot, t: number): void };
 }
 
 /** Dispara um projétil do jogador girado em `spread` radianos em relação à mira. */
@@ -24,12 +24,14 @@ function shoot(w: World, owner: number, s: Shot, kind: PlayerShot, speed: number
 }
 
 export type PlayerShot = 'grampo' | 'tecla' | 'ar' | 'laser' | 'format';
-export const PLAYER_SHOTS: Record<PlayerShot, { w: number; h: number; dmg: number; life: number; frame: string; pierce?: boolean; blast?: number; spin?: number }> = {
-  grampo: { w: 8, h: 6, dmg: 1, life: 80, frame: 'b_grampo' },
-  tecla: { w: 8, h: 8, dmg: 1, life: 80, frame: 'b_tecla', spin: 0.25 },
-  ar: { w: 9, h: 9, dmg: 1, life: 40, frame: 'b_ar' },
-  laser: { w: 14, h: 8, dmg: 2, life: 70, frame: 'b_laser', pierce: true },
-  format: { w: 12, h: 12, dmg: 3, life: 90, frame: 'b_format', blast: 38, spin: 0.15 },
+export const PLAYER_SHOTS: Record<PlayerShot, { w: number; h: number; dmg: number;
+  /** Dano em chefes. Acertando tudo, cada arma tira de 7 a 8 por segundo: a luta dura o mesmo com qualquer uma. */
+  boss: number; life: number; frame: string; pierce?: boolean; blast?: number; spin?: number }> = {
+  grampo: { w: 8, h: 6, dmg: 1, boss: 1.1, life: 80, frame: 'b_grampo' },
+  tecla: { w: 8, h: 8, dmg: 1, boss: 0.6, life: 80, frame: 'b_tecla', spin: 0.25 },
+  ar: { w: 9, h: 9, dmg: 1, boss: 0.4, life: 40, frame: 'b_ar' },
+  laser: { w: 14, h: 8, dmg: 2, boss: 1.7, life: 70, frame: 'b_laser', pierce: true },
+  format: { w: 12, h: 12, dmg: 3, boss: 2.85, life: 90, frame: 'b_format', blast: 38, spin: 0.15 },
 };
 
 /** Projéteis em volta do jogador, sem depender da mira. */
@@ -40,7 +42,7 @@ function ring(w: World, owner: number, s: Shot, kind: PlayerShot, speed: number,
 export const WEAPONS: Record<WeaponId, Weapon> = {
   G: {
     name: 'GRAMPEADOR', rate: 9, sfx: 'grampo', fire: (w, o, s) => shoot(w, o, s, 'grampo', 6.5),
-    special: { name: 'GRAMPO PRA TODO LADO', steps: 13, tick: (w, o, s, t) => { if (t % 6 === 0) ring(w, o, s, 'grampo', 6.5, 16, t * 0.03); } },
+    special: { name: 'GRAMPO PRA TODO LADO', steps: 13, boss: 0.4, tick: (w, o, s, t) => { if (t % 6 === 0) ring(w, o, s, 'grampo', 6.5, 16, t * 0.03); } },
   },
   M: {
     name: 'TECLADO MECÂNICO', rate: 5, sfx: 'tecla',

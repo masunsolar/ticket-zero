@@ -22,9 +22,13 @@ export class Bullet {
   life = 0; rot = 0; owner = 0;
   kind: PlayerShot = 'grampo';
   foe: FoeShot = 'tinta';
-  /** Último alvo atingido: o laser atravessa, mas não fere o mesmo alvo todo passo. */
-  last = 0; lastT = 0;
+  /** Quem este tiro já acertou (chefe = negativo): atravessar não pode ferir o mesmo alvo a cada passo. */
+  readonly hit = new Set<number>();
+  /** Tiro de especial: fração do dano em chefes. 0 = tiro comum. */
+  special = 0;
 }
+/** Marca, em `Bullet.hit`, de que o tiro já tirou vida do chefe. */
+const BOSS = 0;
 class Item { active = false; x = 0; y = 0; px = 0; py = 0; w = 14; h = 12; vx = 0; vy = 0; grounded = false; wall = 0; id: ItemId = 'M'; life = 0 }
 export type Debris = 'pixel' | 'rosa' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca' | 'energia' | 'agua';
 class Particle { active = false; x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0; life = 0; max = 1; size = 1; color = 0; g = 0; frame = '' }
@@ -44,7 +48,7 @@ const COLORS: Record<Debris, number[]> = {
 
 /** retry = nova tentativa na mesma luta: apresentação curta. */
 export interface WorldOpts { checkpoint?: number; seed?: number; god?: boolean; retry?: boolean;
-  /** Forma em que o chefe começa. */
+  /** Fase da luta em que o chefe começa. */
   form?: number }
 
 export class World {
@@ -79,6 +83,8 @@ export class World {
   shakeAmt = 0;
   /** Fila de chamados e serviços da fase "A Sonda Caiu". */
   readonly sonda: Sonda | null;
+  /** Diferente de 0 enquanto um especial atira: vai para cada tiro criado. */
+  special = 0;
   /** Luta aérea: sem chão e com asas que não acabam. */
   sky = false;
   /** Câmera lenta: passos que faltam. Quem desacelera o relógio é a cena; a simulação não muda. */
@@ -228,7 +234,7 @@ export class World {
 
   playerShot(owner: number, kind: PlayerShot, x: number, y: number, vx: number, vy: number): void {
     const d = PLAYER_SHOTS[kind], b = this.shots.get();
-    b.kind = kind; b.owner = owner; b.w = d.w; b.h = d.h; b.life = d.life; b.last = 0;
+    b.kind = kind; b.owner = owner; b.w = d.w; b.h = d.h; b.life = d.life; b.hit.clear(); b.special = this.special;
     b.x = b.px = x; b.y = b.py = y; b.vx = vx; b.vy = vy;
     b.rot = d.spin ? 0 : Math.atan2(vy, vx);
   }
@@ -567,7 +573,7 @@ export class World {
     // Nunca deixa a luta sem alternativa: um drone de arma passa de tempos em tempos.
     if (++this.bossDrone % 1100 === 300) this.spawn('drone', this.cam.x - 10, this.cam.y + 60, randomDrop(this.rng));
     for (const box of b.boxes)
-      if (box.on && box.touch) for (const p of this.players) if (p.alive && overlap(p.hurt, box)) this.hurtPlayer(p);
+      if (box.on && box.touch && !b.morph) for (const p of this.players) if (p.alive && overlap(p.hurt, box)) this.hurtPlayer(p);
     if (b.hp <= 0) {
       this.state = 'clear';
       this.clearT = 0;
@@ -590,7 +596,6 @@ export class World {
       const d = PLAYER_SHOTS[b.kind];
       b.x += b.vx; b.y += b.vy;
       if (d.spin) b.rot += d.spin;
-      if (b.lastT > 0 && --b.lastT === 0) b.last = 0;
       if (this.front && b.y < WALL_TOP) { b.active = false; this.burst(b.x, b.y, 'faisca', 2, 1); if (d.blast) this.blast(b, d.blast); continue; }
       const off = b.x < c.x - 12 || b.x > c.x + VIEW_W + 12 || b.y < c.y - 12 || b.y > c.y + VIEW_H + 12;
       if (--b.life <= 0 || off) { b.active = false; if (!off && d.blast) this.blast(b, d.blast); continue; }
@@ -608,9 +613,10 @@ export class World {
     // Projéteis têm y no centro; a caixa de colisão usa y na base.
     const box = { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h };
     for (const e of this.enemies.items) {
-      if (!e.active || !e.shootable || e.born > 0 || b.last === e.id || !overlap(box, e)) continue;
+      if (!e.active || !e.shootable || e.born > 0 || b.hit.has(e.id) || !overlap(box, e)) continue;
       this.damage(e, d.dmg, b.x, b.y);
-      if (d.pierce) { b.last = e.id; b.lastT = 20; continue; }
+      b.hit.add(e.id);
+      if (d.pierce) continue;
       b.active = false;
       if (d.blast) this.blast(b, d.blast);
       return;
@@ -619,23 +625,27 @@ export class World {
     if (!boss || this.bossIntro > 0 || this.state !== 'boss') return;
     for (let i = 0; i < boss.boxes.length; i++) {
       const h = boss.boxes[i];
-      if (!h.on || b.last === -1 - i || !overlap(box, h)) continue;
-      this.hitBoss(i, d.dmg, b.x, b.y);
-      if (d.pierce) { b.last = -1 - i; b.lastT = 20; if (h.weak) continue; }
+      if (!h.on || b.hit.has(-1 - i) || (h.weak && b.hit.has(BOSS)) || !overlap(box, h)) continue;
+      b.hit.add(-1 - i);
+      this.hitBoss(i, d.boss, b);
+      if (d.pierce && h.weak) continue;
       b.active = false;
       if (d.blast) this.blast(b, d.blast);
       return;
     }
   }
 
-  private hitBoss(i: number, dmg: number, x: number, y: number): void {
-    const boss = this.boss!;
-    this.burst(x, y, 'faisca', 2);
-    if (boss.boxes[i].weak) {
+  /** Única porta de entrada do dano de tiro em chefe. */
+  private hitBoss(i: number, base: number, b: Bullet): void {
+    const boss = this.boss!, buff = this.players[b.owner].buff, hp = boss.hp;
+    this.burst(b.x, b.y, 'faisca', 2);
+    if (boss.boxes[i].weak && !boss.morph) {
+      const dmg = base * (b.special || 1) * (buff ? ENERGY[buff].boss : 1);
       const hurt = boss.onHit(i, dmg, this) !== false;
+      if (boss.hp < hp) b.hit.add(BOSS); // cada tiro tira vida do chefe uma vez só
       if (hurt && boss.flash <= -6) boss.flash = 3; // rajada não pode deixar o chefe branco o tempo todo
       this.run.stats.hits++;
-      this.charge(dmg * 2);
+      if (!b.special) this.charge(dmg * 0.4); // o especial não recarrega a si mesmo
       this.sfx('acerto');
     } else this.sfx('tinido');
   }
@@ -649,7 +659,7 @@ export class World {
     if (!boss || this.state !== 'boss' || this.bossIntro > 0) return;
     const box = { x: b.x, y: b.y + r / 2, w: r, h: r };
     const i = boss.boxes.findIndex(h => h.on && h.weak && overlap(box, h));
-    if (i >= 0) this.hitBoss(i, 2, b.x, b.y);
+    if (i >= 0 && !b.hit.has(BOSS)) this.hitBoss(i, 2, b);
   }
 
   private stepFoeShots(): void {
@@ -732,7 +742,7 @@ export class World {
     this.float('JÁ TENTOU REINICIAR?', this.cam.x + 240, this.cam.y + 110);
     this.foeShots.clear();
     for (const e of this.enemies.items) if (e.active && e.def.debris) { if (e.def.mini) this.damage(e, 8); else this.killEnemy(e); }
-    if (this.boss && this.state === 'boss') this.boss.hp = Math.max(1, this.boss.hp - this.boss.maxHp * 0.1);
+    if (this.boss && this.state === 'boss' && !this.boss.morph) this.boss.hp = Math.max(1, this.boss.hp - this.boss.maxHp * 0.1);
   }
 
   private stepParticles(): void {
@@ -766,7 +776,7 @@ export class World {
     for (const d of this.level.decor) if (vis(d.x, d.y)) p.foot(d.frame, d.x, d.y);
     this.level.checkpoints.forEach((k, i) => { if (vis(k.x, k.y)) p.foot(i <= this.checkpoint ? 'p_check1' : 'p_check0', k.x, k.y); });
     for (const s of this.props) s.draw(p, this);
-    if (this.boss) { const b = this.boss; p.at(b.px, b.py, b.x, b.y); b.draw(p, this); }
+    if (this.boss) { const b = this.boss; p.at(b.px, b.py, b.x, b.y); b.draw(p, this); b.drawZones(p); }
     for (const e of this.enemies.items) if (e.active && e.kind !== 'perguntinha' && (e.born % 8 < 4)) { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
     for (const it of this.items.items) if (it.active && (it.life > 120 || it.life % 8 < 5)) {
       p.at(it.px, it.py, it.x, it.y);

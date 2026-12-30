@@ -51,6 +51,8 @@ export class GameScene extends Phaser.Scene {
   private painted = new Int8Array();
   private version = -1;
   private wasDoor = false;
+  /** [passo, vida] do chefe a cada segundo, para o dano por segundo do debug. */
+  private hpLog: [number, number][] = [];
 
   constructor() { super('jogo'); }
 
@@ -64,7 +66,7 @@ export class GameScene extends Phaser.Scene {
     this.buildTiles(data.theme);
     this.wp = new ScreenPainter(this, 900, 90);
     this.hud = new ScreenPainter(this, 160, 120, true);
-    this.acc = 0; this.intro = 130; this.pauseMenu = null; this.over = null;
+    this.acc = 0; this.intro = 130; this.pauseMenu = null; this.over = null; this.hpLog = [];
     this.makeSigns();
     this.debug = import.meta.env.DEV ? new DebugMenu(this) : null;
     if (!d.run.bosses && d.level > save.reached) { save.reached = d.level; persist(); }
@@ -204,11 +206,10 @@ export class GameScene extends Phaser.Scene {
     r.stats.continues++;
     r.score = 0;
     for (const p of r.players) { p.lives = r.konami ? 30 : r.diff.lives; p.weapon = 'G'; p.charge = 100; }
-    // Na luta da Sonda há checkpoint entre as formas, mesmo se a queda seguinte for antes da porta.
-    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god, ...(LEVELS[this.data_.level].fila && { form: this.world.boss?.form ?? this.data_.opts?.form }) } } satisfies GameData);
+    this.scene.restart({ level: this.data_.level, run: r, opts: { checkpoint: this.world.checkpoint, god: this.world.god, form: this.retryForm } } satisfies GameData);
   }
-  /** A fusão volta na forma em que você caiu; na Sexta às 17h59, sempre do começo. */
-  private get retryForm(): number { return this.data_.run.diff.id === 'sexta' ? 1 : this.world.boss?.form ?? 1; }
+  /** Todo chefe volta na fase em que você caiu, mesmo se a queda seguinte for antes da porta. Na Sexta às 17h59, sempre do começo. */
+  private get retryForm(): number { return this.data_.run.diff.id === 'sexta' ? 1 : this.world.boss?.stage ?? this.data_.opts?.form ?? 1; }
   /** Lutas finais: volta em menos de 2 segundos, sem cena, sem gastar continue. */
   private retry(): void {
     const r = this.data_.run;
@@ -330,7 +331,8 @@ export class GameScene extends Phaser.Scene {
     if (w.state === 'clear' && w.clearT > 90) { p.rect(0, 104, 480, 40, 0x181420, 0.8); p.title(w.boss?.finale ? SUPREMOS.supremo.fechado : 'CHAMADO ENCERRADO', 240, 112, 2, 0x70e070); }
     if (this.pauseMenu) this.drawPanelMenu(p, 'EM ESPERA', this.pauseMenu, 'SUA LIGAÇÃO É MUITO IMPORTANTE PARA NÓS');
     if (this.over) {
-      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, LEVELS[this.data_.level].final && w.boss ? `NÃO GASTA CONTINUE${this.retryForm > 1 ? `: VOLTA NA FORMA ${this.retryForm}` : ''}` : r.continues ? 'VOLTA DO ÚLTIMO CHAMADO SALVO' : 'ACABARAM OS CONTINUES');
+      const volta = this.retryForm > 1 ? `: VOLTA NA FASE ${this.retryForm}` : '';
+      this.drawPanelMenu(p, 'CHAMADO ESCALADO', this.over.menu, LEVELS[this.data_.level].final && w.boss ? `NÃO GASTA CONTINUE${volta}` : r.continues ? `VOLTA ${volta ? 'AO CHEFE' + volta.replace(': VOLTA', '') : 'DO ÚLTIMO CHAMADO SALVO'}` : 'ACABARAM OS CONTINUES');
       this.drawProgress(p, 174);
       p.text(String(Math.max(0, 15 - Math.floor(this.over.t / 1000))), 240, 205, 0xfff27a);
     }
@@ -342,6 +344,7 @@ export class GameScene extends Phaser.Scene {
       p.left(`INIMIGOS ${w.enemies.count()}  IMGS ${this.wp.used}`, 5, 66, 0x70e070);
       p.left(`PARTÍCULAS ${w.particles.count()}`, 5, 78, 0x70e070);
       p.left(`X ${(w.players[0].x / TILE).toFixed(1)} Y ${(w.players[0].y / TILE).toFixed(1)}`, 5, 90, 0x70e070);
+      this.drawFight(p, 2, 104);
     }
     this.debug?.draw(p);
     p.end();
@@ -381,6 +384,21 @@ export class GameScene extends Phaser.Scene {
     p.text(b.title, 240, 80, warn ? 0xffffff : 0xfff27a);
     if (warn) p.text(b.hint, 240, 93, 0xfff27a);
     p.rect(120, warn ? 103 : 86, 240 * (warn ? -t / BUG_WARN : 1 - t / b.steps), 2, warn ? 0xffffff : 0xf08a30);
+  }
+  /** Só no debug: vida, dano por segundo e tempo de luta. */
+  drawFight(p: ScreenPainter, x: number, y: number): void {
+    const b = this.world.boss;
+    if (!b) return;
+    // Dano dos últimos 5 s, com uma amostra por segundo de luta.
+    const log = this.hpLog;
+    if (!log.length || b.time - log[log.length - 1][0] >= 60) log.push([b.time, b.hp]);
+    while (b.time - log[0][0] > 330) log.shift();
+    const dps = Math.max(0, (log[0][1] - b.hp) / Math.max(1, (b.time - log[0][0]) / 60));
+    p.rect(x, y, 150, 50, 0x000000, 0.7);
+    p.left(`VIDA ${b.hp.toFixed(0)}/${b.maxHp}  FASE ${b.stage}/${b.stages}`, x + 3, y + 2, 0xfff27a);
+    p.left(`DANO/S ${dps.toFixed(1)}`, x + 3, y + 14, 0xfff27a);
+    p.left(`LUTA ${(b.time / 60).toFixed(1)} S`, x + 3, y + 26, 0xfff27a);
+    p.left(`${b.state.toUpperCase()} ${b.t}`, x + 3, y + 38, 0xfff27a);
   }
   private drawTask(p: ScreenPainter, b: Boss): void {
     if (!(b instanceof Cliente) || !b.task) return;

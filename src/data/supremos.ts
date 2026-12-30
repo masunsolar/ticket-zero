@@ -15,8 +15,8 @@ interface Supremo {
   credito: string;
   /** Falas de rádio durante a luta, em ordem. */
   lines: string[];
-  /** Ao entrar no 2º e no 3º estágio (ou forma). */
-  stages: [string, string];
+  /** Ao entrar em cada fase a partir da 2ª. */
+  stages: string[];
   /** Balão no aviso de cada ataque: ensina o que vem. */
   cries: Record<string, string>;
   entrada: [Who, string][];
@@ -40,8 +40,8 @@ export const SUPREMOS = {
       'MAS QUE BARBARIDADE! TÁ MAIS LENTO QUE CHIMARRÃO ENTUPIDO!',
       'EU NÃO TÔ NERVOSO. EU TÔ CALIBRADO.',
     ],
-    stages: ['MAS BAH! AGORA TU ME TIROU DOS EIXO, GURI! LIGANDO DE NOVO!', 'ACABOU A ERVA E ACABOU A PACIÊNCIA! REDISCAGEM AUTOMÁTICA, TCHÊ!'],
-    cries: { teleporte: 'TÔ AÍ NUM UPA!', ligacao: 'ATENDE, TCHÊ!', grade: 'CERCA DE LASER!', sequencia: 'OLHA ESSES ERRO!', erros: 'E ESSES AQUI?', controles: 'MEXI NOS TEU BOTÃO!', corre: 'SAI, QUE EU VOU PASSAR!' },
+    stages: ['MAS BAH! AGORA TU ME TIROU DOS EIXO, GURI! LIGANDO DE NOVO!', 'PEGA A BOLEADEIRA, QUE ESSE GURI É LIGEIRO, TCHÊ!', 'ACABOU A ERVA E ACABOU A PACIÊNCIA! REDISCAGEM AUTOMÁTICA, TCHÊ!'],
+    cries: { teleporte: 'TÔ AÍ NUM UPA!', ligacao: 'ATENDE, TCHÊ!', grade: 'CERCA DE LASER!', sequencia: 'OLHA ESSES ERRO!', erros: 'E ESSES AQUI?', controles: 'MEXI NOS TEU BOTÃO!', corre: 'SAI, QUE EU VOU PASSAR!', boleadeira: 'OLHA A BOLEADEIRA!', boiada: 'LÁ VEM A BOIADA!' },
     entrada: [
       ['gaucho', 'MAS BAH, ATÉ QUE ENFIM! TÔ LIGANDO DESDE ANTES DE TER O PROBLEMA, TCHÊ!'],
       ['teo', 'O SENHOR JÁ ABRIU UM CHAMADO?'],
@@ -66,8 +66,8 @@ export const SUPREMOS = {
       'NÃO PRECISA TER PRESSA. É SÓ PRA HOJE. ATÉ AS CINCO. SÃO SEIS.',
       'EU NÃO SOU CHATA. O SEU TRABALHO É QUE TEM MUITO DETALHE ERRADO.',
     ],
-    stages: ['EU VOU TER QUE EXPLICAR TUDO DE NOVO? A FILA INTEIRA ESTÁ ESPERANDO!', 'CHEGA! AGORA EU MESMA CARIMBO. INDEFERIDO! INDEFERIDO! INDEFERIDO!'],
-    cries: { chuva: 'CONFERE UM POR UM!', carimbo: 'INDEFERIDO!', fila: 'ANDA, QUE TEM FILA!', faz: 'JÁ QUE VOCÊ ESTÁ AQUI...', multiplica: 'DEU NESSE TAMBÉM!', laudos: 'REFAZ TODOS!', bug: 'EU SÓ CLIQUEI EM SALVAR', pilhas: 'E ESSES AQUI?' },
+    stages: ['EU VOU TER QUE EXPLICAR TUDO DE NOVO? A FILA INTEIRA ESTÁ ESPERANDO!', 'DEIXA EU OLHAR ISSO DE PERTO. COM A LUPA.', 'CHEGA! AGORA EU MESMA CARIMBO. INDEFERIDO! INDEFERIDO! INDEFERIDO!'],
+    cries: { chuva: 'CONFERE UM POR UM!', carimbo: 'INDEFERIDO!', fila: 'ANDA, QUE TEM FILA!', faz: 'JÁ QUE VOCÊ ESTÁ AQUI...', multiplica: 'DEU NESSE TAMBÉM!', laudos: 'REFAZ TODOS!', bug: 'EU SÓ CLIQUEI EM SALVAR', pilhas: 'E ESSES AQUI?', lupa: 'DEIXA EU VER DE PERTO', risco: 'TÁ TUDO ERRADO!' },
     entrada: [
       ['exigente', 'VOCÊ É O TÉCNICO? ESPERAVA ALGUÉM MAIS... RESOLVIDO.'],
       ['teo', 'QUAL É O PROBLEMA?'],
@@ -90,8 +90,8 @@ export const SUPREMOS = {
       'TÁ VOANDO? QUEM TE AUTORIZOU A VOAR NO HORÁRIO DE ATENDIMENTO?',
       'EU REABRO! EU REABRO! EU REABRO DE NOVO, VIVENTE!',
     ],
-    stages: ['O CHÃO TAMBÉM NÃO FICOU BOM. TIRA TUDO E FAZ DE NOVO!', 'ESSE TICKET NÃO FECHA NUNCA! CORRE, QUE EU TÔ NA TUA COLA, TCHÊ!'],
-    cries: { soco: 'SOCO NA MESA!', torretas: 'ERRO! ERRO! ERRO!', varre: 'TIRA ISSO DAÍ!', sinais: 'ATENDE, TCHÊ!', espiral: 'ANOTA TUDO ISSO!', cortina: 'PASSA PELO VERDE!', raios: 'CAIU O SISTEMA!', anel: 'TODO MUNDO LIGANDO!', grade: 'CERCA DE LASER!', carimbos: 'INDEFERIDO!', cc: 'COM CÓPIA PRA TODOS!' },
+    stages: ['ATENDEU UM SÓ? ENTÃO ATENDE OS DOIS! DESCE TUDO, TCHÊ!', 'O CHÃO TAMBÉM NÃO FICOU BOM. TIRA TUDO E FAZ DE NOVO!', 'ESSE TICKET NÃO FECHA NUNCA! CORRE, QUE EU TÔ NA TUA COLA, TCHÊ!', 'REABERTO! REABERTO! REABERTO COM PRIORIDADE!'],
+    cries: { soco: 'SOCO NA MESA!', torretas: 'ERRO! ERRO! ERRO!', varre: 'TIRA ISSO DAÍ!', sinais: 'ATENDE, TCHÊ!', espiral: 'ANOTA TUDO ISSO!', cortina: 'PASSA PELO VERDE!', raios: 'CAIU O SISTEMA!', anel: 'TODO MUNDO LIGANDO!', grade: 'CERCA DE LASER!', carimbos: 'INDEFERIDO!', cc: 'COM CÓPIA PRA TODOS!', desaba: 'CAIU O TETO!', abraco: 'VEM CÁ, VIVENTE!', reabre: 'REABERTO!' },
     asas: 'TOURO ALADO: VOE!',
     fechado: 'TICKET INFINITO FECHADO',
     entrada: [

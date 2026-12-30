@@ -8,6 +8,7 @@ import { addObjects } from './objects';
 import { addPeople, addPortraits } from './people';
 import type { Pix, Sprites } from './pix';
 import { addRotas } from './rotas';
+import { addFuria } from './furia';
 import { addSonda } from './sonda';
 import { beltFrame, farLayer, nearLayer, tileset } from './scenery';
 
@@ -27,7 +28,7 @@ function toCanvas(p: Pix): HTMLCanvasElement {
  */
 export function buildAtlas(textures: Phaser.Textures.TextureManager): void {
   const all: Sprites = new Map();
-  addPeople(all); addObjects(all); addBosses(all); addPortraits(all); addClients(all); addMinis(all); addRotas(all); addSonda(all);
+  addPeople(all); addObjects(all); addBosses(all); addPortraits(all); addClients(all); addMinis(all); addRotas(all); addSonda(all); addFuria(all);
   all.set('belt0', beltFrame(0)); all.set('belt1', beltFrame(1));
   const list = [...all].sort((a, b) => b[1].h - a[1].h);
   // Empacotamento por prateleiras: do mais alto para o mais baixo.
