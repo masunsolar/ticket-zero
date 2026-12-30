@@ -24,6 +24,8 @@ export const FOE_SHOTS = {
   telefone: { frame: 'e_telefone', w: 11, h: 9, g: 0, r: 0.22, splash: 'faisca' },
   /** Toque do telefone: corre reto, baixo ou alto. */
   sinal: { frame: 'e_sinal', w: 10, h: 10, g: 0, r: 0, splash: 'faisca' },
+  gota: { frame: 'e_gota', w: 7, h: 9, g: 0.12, r: 0, splash: 'agua' },
+  gelo: { frame: 'e_gelo', w: 9, h: 9, g: 0, r: 0.1, splash: 'agua' },
   onda: { frame: 'e_onda', w: 12, h: 12, g: 0, r: 0, splash: 'papel' },
 } as const;
 export type FoeShot = keyof typeof FOE_SHOTS;

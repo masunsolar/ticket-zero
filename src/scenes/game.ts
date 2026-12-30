@@ -11,6 +11,7 @@ import { Cliente, TASKS } from '../sim/bosses/cliente';
 import { BUG_WARN, BUGS } from '../sim/bugs';
 import { STEP_MS, TILE } from '../sim/const';
 import { BUFF_WARN, ENERGY, HANGOVER } from '../sim/energy';
+import { DOOR } from '../sim/frente';
 import { compile } from '../sim/level';
 import { isSolid, T } from '../sim/physics';
 import type { Player } from '../sim/player';
@@ -49,6 +50,7 @@ export class GameScene extends Phaser.Scene {
   /** O que já está pintado no tilemap e a versão da grade de quando foi pintado. */
   private painted = new Int8Array();
   private version = -1;
+  private wasDoor = false;
 
   constructor() { super('jogo'); }
 
@@ -90,6 +92,7 @@ export class GameScene extends Phaser.Scene {
   private paintTiles(): void {
     const g = this.world.grid;
     this.version = g.version;
+    const front = this.world.front;
     for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
       const t = g.at(c, r);
       let i = -1;
@@ -101,6 +104,7 @@ export class GameScene extends Phaser.Scene {
         const open = r > 0 && !isSolid(g.at(c, r - 1)) && g.at(c, r - 1) !== T.FAKE;
         i = !open ? ((c * 7 + r * 13) % 5 === 0 ? TILES.body2 : TILES.body) : !isSolid(g.at(c - 1, r)) ? TILES.topL : !isSolid(g.at(c + 1, r)) ? TILES.topR : TILES.top;
       }
+      if (front && t !== T.FAKE) i = -1; // o chão já está no fundo em perspectiva
       if (this.painted[r * g.cols + c] === i) continue; // repintar no meio da luta sai barato
       this.painted[r * g.cols + c] = i;
       if (i >= 0) this.layer.putTileAt(i, c, r); else this.layer.removeTileAt(c, r);
@@ -227,7 +231,8 @@ export class GameScene extends Phaser.Scene {
     p.alpha = frozen ? 1 : this.acc / STEP_MS;
     const k = p.alpha, c = w.cam;
     let cx = Math.round(c.px + (c.x - c.px) * k), cy = Math.round(c.py + (c.y - c.py) * k);
-    this.far.setTilePosition(Math.round(cx * 0.15), 0);
+    if (w.front) this.drawRoom();
+    else this.far.setTilePosition(Math.round(cx * 0.15), 0);
     this.near.setTilePosition(Math.round(cx * 0.45), w.vertical ? Math.round(cy * 0.45) : 0);
     if (w.vertical) this.far.tilePositionY = Math.round(cy * 0.15);
     if (save.shake && w.shakeAmt > 0 && !frozen) {
@@ -246,6 +251,13 @@ export class GameScene extends Phaser.Scene {
     if (this.showDebug) this.drawBoxes();
     p.end();
     this.drawHud();
+  }
+  /** Sala de frente: cada uma com um tom, e o zoom de quem anda para a porta do fundo. */
+  private drawRoom(): void {
+    const w = this.world, z = 1 + 1.5 * (w.door / DOOR) ** 2;
+    this.far.setTint([0xffffff, 0xffd8c0, 0xc8ffd8, 0xffc0c0, 0xd0d0ff, 0xffe8a0, 0xffb0a0][Math.floor(w.cam.x / 480) % 7]).setScale(z).setPosition(240 - 240 * z, 110 - 110 * z);
+    if (this.wasDoor && !w.door) this.cameras.main.fadeIn(220);
+    this.wasDoor = w.door > 0;
   }
   private drawBelts(cx: number, cy: number): void {
     const g = this.world.grid, dir = Math.sign(this.world.belt);

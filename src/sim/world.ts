@@ -1,6 +1,7 @@
 import { RITMO } from '../data/ritmo';
 import { FEEL, TILE, VIEW_H, VIEW_W } from './const';
 import { camRangeY, type Level } from './level';
+import { DOOR, FRONT, scaleAt, WALL_TOP } from './frente';
 import { isSolid, overlap, T } from './physics';
 import { Player } from './player';
 import { Pool } from './pool';
@@ -12,7 +13,7 @@ import { ENERGY, type BuffId } from './energy';
 import { PLAYER_SHOTS, randomDrop, WEAPONS, type PlayerShot } from './weapons';
 import { ENEMIES, Enemy, type EnemyKind } from './enemies';
 import { makeBoss, type Boss } from './bosses';
-import type { Input, ItemId, Painter, RadioLine, Run, WeaponId, Who } from './types';
+import { noInput, type Input, type ItemId, type Painter, type RadioLine, type Run, type WeaponId, type Who } from './types';
 
 export class Bullet {
   active = false;
@@ -24,7 +25,7 @@ export class Bullet {
   last = 0; lastT = 0;
 }
 class Item { active = false; x = 0; y = 0; px = 0; py = 0; w = 14; h = 12; vx = 0; vy = 0; grounded = false; wall = 0; id: ItemId = 'M'; life = 0 }
-export type Debris = 'pixel' | 'rosa' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca' | 'energia';
+export type Debris = 'pixel' | 'rosa' | 'papel' | 'tinta' | 'toner' | 'faisca' | 'fumaca' | 'energia' | 'agua';
 class Particle { active = false; x = 0; y = 0; px = 0; py = 0; vx = 0; vy = 0; life = 0; max = 1; size = 1; color = 0; g = 0; frame = '' }
 class Float { active = false; x = 0; y = 0; life = 0; text = '' }
 
@@ -35,6 +36,7 @@ const COLORS: Record<Debris, number[]> = {
   tinta: [0x18c0e0, 0xe03a9a, 0xf0d020, 0x2a1a50],
   toner: [0x2a2438, 0x4a4460, 0x181420],
   faisca: [0xfff27a, 0xffb030, 0xffffff],
+  agua: [0xa8e0f0, 0x3a90d0, 0xffffff],
   energia: [0x70ff50, 0x30c040, 0xd0ffb0],
   fumaca: [0x9aa0ae, 0x5b6070, 0xd8dce8],
 };
@@ -88,6 +90,8 @@ export class World {
   private wave = 0;
   private waveT = 0;
   private bossDrone = 0;
+  /** Fase de frente: passos desde que o Téo entrou na porta do fundo; 0 = parado na sala. */
+  door = 0;
   /** Trecho em que a câmera anda sozinha. */
   auto: Level['autos'][number] | null = null;
 
@@ -103,6 +107,7 @@ export class World {
     this.players = run.players.map((s, i) => {
       const p = new Player(i, s, run.diff.hits);
       p.place(at.x - i * 14, at.y);
+      p.back = this.front;
       p.invuln = FEEL.invuln; // cobre o letreiro com o nome da fase, que esconde quem chega
       return p;
     });
@@ -117,15 +122,17 @@ export class World {
       return passed(f.x, f.y) || (this.checkpoint >= 0 && Math.hypot(f.x - at.x, f.y - at.y) < 90);
     });
     while (this.radioAt < level.radio.length && this.checkpoint >= 0 && (up ? level.radio[this.radioAt].at > at.y : level.radio[this.radioAt].at < at.x)) this.radioAt++;
-    while (this.arenaI < level.arenas.length && (up ? level.arenas[this.arenaI].y > at.y : level.arenas[this.arenaI].x < at.x - 40)) this.arenaI++;
+    while (this.arenaI < level.arenas.length && (up ? level.arenas[this.arenaI].y > at.y : level.arenas[this.arenaI].x < at.x - (this.front ? VIEW_W : 40))) this.arenaI++;
     this.cam.max = this.grid.cols * TILE - VIEW_W;
-    this.cam.x = Math.max(0, Math.min(this.cam.max, at.x - 200));
+    this.cam.x = this.front ? Math.floor(at.x / VIEW_W) * VIEW_W : Math.max(0, Math.min(this.cam.max, at.x - 200));
     const [y0, y1] = camRangeY(this.grid);
     this.cam.y = Math.max(y0, Math.min(y1, at.y - 170));
     this.cam.px = this.cam.x; this.cam.py = this.cam.y;
   }
 
   get vertical(): boolean { return this.level.data.dir === 'up'; }
+  /** Vista por trás do Téo (ver frente.ts). */
+  get front(): boolean { return this.level.data.dir === 'frente'; }
 
   /** false = o mundo não andou (pausa de impacto ou tela "travada"); quem chamou guarda os comandos. */
   step(inputs: readonly Input[]): boolean {
@@ -138,8 +145,9 @@ export class World {
     if (this.slowT > 0) this.slowT--;
     if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - 0.35);
     for (const p of this.props) p.step(this);
+    if (this.door) this.stepDoor();
     for (const p of this.players) {
-      const i = inputs[p.index];
+      const i = this.door ? noInput() : inputs[p.index];
       p.step(this, inv ? { ...i, x: -i.x, y: -i.y } : i);
       if (p.alive) { this.clampToCamera(p); this.reveal(p); }
     }
@@ -311,6 +319,17 @@ export class World {
     this.sfx('gruda');
     this.float('PULE PARA SOLTAR!', p.x, p.y - 44);
   }
+  /** Atravessa a porta do fundo e aparece na sala seguinte. */
+  private stepDoor(): void {
+    for (const p of this.players) p.invuln = 110; // cobre a chegada: algo pode já estar vindo do fundo
+    if (++this.door <= DOOR) return;
+    this.door = 0;
+    const c = this.cam;
+    c.x = c.px = c.x + VIEW_W;
+    this.foeShots.clear();
+    this.shots.clear();
+    for (const p of this.players) p.place(c.x + VIEW_W / 2, FRONT);
+  }
   private stepAuto(lead: Player): void {
     const c = this.cam;
     if (!this.auto) {
@@ -331,6 +350,7 @@ export class World {
     for (const p of this.players) if (p.alive) { n++; sx += p.x; sy += p.y; }
     if (!n) return;
     sx /= n; sy /= n;
+    if (this.front) return; // sala de uma tela: a câmera só muda na porta
     // Janela morta: a câmera só anda quando o jogador empurra a borda, sempre em bloco com ele.
     let tx = c.x;
     if (sx > c.x + 225) tx = sx - 225; else if (sx < c.x + 180) tx = sx - 180;
@@ -341,6 +361,7 @@ export class World {
     const [y0, y1] = camRangeY(this.grid);
     ty = Math.max(y0, Math.min(y1, ty));
     if (this.vertical && this.arena) ty = this.level.arenas[this.arenaI].y;
+    if (this.vertical && this.boss) ty = this.level.boss.y; // a arena inteira, senão o chefe fica fora da tela
     c.x += Math.max(-4, Math.min(4, tx - c.x));
     c.y += Math.max(-5.5, Math.min(5.5, ty - c.y));
   }
@@ -403,7 +424,7 @@ export class World {
   /** Contra o jogador parado: de tempos em tempos um cliente apressado entra correndo pela borda. */
   private reinforce(lead: Player): void {
     const every = RITMO.reforco[this.run.diff.id];
-    if (!every || this.vertical || this.arena || this.state !== 'play' || this.tick % every || lead.x < 40 * TILE || this.enemies.count() > 6) return;
+    if (!every || this.vertical || this.front || this.arena || this.state !== 'play' || this.tick % every || lead.x < 40 * TILE || this.enemies.count() > 6) return;
     const back = this.tick % (every * 3) === 0, x = back ? this.cam.x - 12 : this.cam.x + VIEW_W + 12;
     // Só entra se houver chão embaixo dele, perto da altura do jogador.
     for (let r = Math.floor(lead.y / TILE) - 2; r < this.grid.rows; r++) {
@@ -416,14 +437,14 @@ export class World {
 
   private stepArena(lead: Player): void {
     const a = this.level.arenas[this.arenaI];
-    if (!a) return;
+    if (!a || this.door) return;
     if (!this.arena) {
       if (this.vertical ? !((lead.grounded || lead.airborne) && lead.y <= a.y + a.h - 2 * TILE + 1) : lead.x < a.x + 100) return;
       if (this.vertical) this.closeFloor((a.y + a.h) / TILE - 2);
       this.arena = { left: a.waves.reduce((n, w) => n + w.length, 0), total: 0 };
       this.arena.total = this.arena.left;
       // Quem ficou fora da sala não pode atirar de onde o jogador não alcança.
-      for (const e of this.enemies.items) if (e.active && (this.vertical || e.x < a.x - 8) && !(e.kind === 'perguntinha' && e.state === 1)) e.active = false;
+      for (const e of this.enemies.items) if (e.active && (this.vertical || e.x < a.x - (this.front ? 30 : 8)) && !(e.kind === 'perguntinha' && e.state === 1)) e.active = false;
       if (!this.vertical) { this.cam.min = a.x; this.cam.max = a.x + a.w - VIEW_W; }
       this.wave = 0;
       this.waveT = 40;
@@ -448,7 +469,8 @@ export class World {
         this.cam.min = 0;
         this.cam.max = this.grid.cols * TILE - VIEW_W;
         this.sfx('liberado');
-        this.float('FILA LIBERADA!', this.cam.x + 240, this.cam.y + 90);
+        if (this.front) this.door = 1;
+        this.float(this.front ? 'PORTA ABERTA!' : 'FILA LIBERADA!', this.cam.x + 240, this.cam.y + 90);
         return;
       }
     }
@@ -563,6 +585,7 @@ export class World {
       b.x += b.vx; b.y += b.vy;
       if (d.spin) b.rot += d.spin;
       if (b.lastT > 0 && --b.lastT === 0) b.last = 0;
+      if (this.front && b.y < WALL_TOP) { b.active = false; this.burst(b.x, b.y, 'faisca', 2, 1); if (d.blast) this.blast(b, d.blast); continue; }
       const off = b.x < c.x - 12 || b.x > c.x + VIEW_W + 12 || b.y < c.y - 12 || b.y > c.y + VIEW_H + 12;
       if (--b.life <= 0 || off) { b.active = false; if (!off && d.blast) this.blast(b, d.blast); continue; }
       if (isSolid(this.grid.atPx(b.x, b.y))) {
@@ -708,6 +731,14 @@ export class World {
     for (const f of this.floats.items) if (f.active) { f.y -= 0.5; if (--f.life <= 0) f.active = false; }
   }
 
+  /** Água por cima do jogador, só na parte visível. */
+  private drawWater(p: Painter, a: Level['waters'][number]): void {
+    const x0 = Math.max(a.x, Math.floor(this.cam.x / 8) * 8 - 8), x1 = Math.min(a.x + a.w, this.cam.x + VIEW_W + 8);
+    if (x1 <= x0) return;
+    p.rect(x0, a.y + 3, x1 - x0, a.h - 3, 0x2a7ab0, 0.6);
+    for (let x = x0; x < x1; x += 8) p.rect(x, a.y + 2 + Math.round(Math.sin(p.t * 0.06 + x * 0.09)), 8, 2, 0xa8e0f0, 0.85);
+  }
+
   liveObjects(): number {
     return this.shots.count() + this.foeShots.count() + this.enemies.count() + this.items.count() + this.particles.count();
   }
@@ -728,11 +759,14 @@ export class World {
       p.at(it.px, it.py, it.x, it.y);
       p.foot(ITEM_FRAME[it.id], it.x, it.y);
     }
-    for (const pl of this.players) { p.at(pl.px, pl.py, pl.x, pl.y); pl.draw(p); }
+    for (const pl of this.players) { p.at(pl.px, pl.py, pl.x, pl.y); pl.draw(p, pl.x, pl.dir, this.door); }
+    still();
+    for (const a of this.level.waters) this.drawWater(p, a);
+    this.boss?.drawFront(p, this);
     // Quem gruda no jogador é desenhado por cima dele.
     for (const e of this.enemies.items) if (e.active && e.kind === 'perguntinha') { p.at(e.px, e.py, e.x, e.y); e.def.draw(e, p, this); }
-    for (const b of this.shots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(PLAYER_SHOTS[b.kind].frame, b.x, b.y, false, false, 1, b.rot); }
-    for (const b of this.foeShots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(FOE_SHOTS[b.foe].frame, b.x, b.y, b.vx < 0, false, 1, b.rot); }
+    for (const b of this.shots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(PLAYER_SHOTS[b.kind].frame, b.x, b.y, false, false, 1, b.rot, this.front ? scaleAt(b.y) : 1); }
+    for (const b of this.foeShots.items) if (b.active) { p.at(b.px, b.py, b.x, b.y); p.sprite(FOE_SHOTS[b.foe].frame, b.x, b.y, b.vx < 0, false, 1, b.rot, this.front ? scaleAt(b.y) : 1); }
     for (const q of this.particles.items) if (q.active) {
       p.at(q.px, q.py, q.x, q.y);
       p.rect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size, q.color, Math.min(1, (q.life / q.max) * 2));

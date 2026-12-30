@@ -8,7 +8,7 @@ import { noInput } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { luta } from './lutas';
 
-const FIGHTS = [[9, 'gaucho'], [10, 'exigente']] as const;
+const FIGHTS = [[12, 'gaucho'], [13, 'exigente']] as const;
 
 describe('textos dos chefes finais', () => {
   it('a fonte tem todas as letras usadas e os gritos cabem no balão', () => {
@@ -32,7 +32,7 @@ describe('chefes finais', () => {
     expect(LEVELS[n].final).toBe(true);
   });
   it('a barra de progresso cresce com o dano', () => {
-    const w = luta(9, 1), b = w.boss!;
+    const w = luta(12, 1), b = w.boss!;
     expect(b.progress).toBeCloseTo(0);
     b.hp = b.maxHp / 4;
     expect(b.progress).toBeCloseTo(0.75);

@@ -164,7 +164,7 @@ describe('café e crachá', () => {
   });
   it('toda fase tem café; o crachá só aparece em quatro', () => {
     const has = (id: string): number => LEVELS.filter(l => compile(l).foes.some(f => f.kind === 'drone' && f.param === id)).length;
-    expect([has('C'), has('V')]).toEqual([12, 4]);
+    expect([has('C'), has('V')]).toEqual([15, 4]);
   });
 });
 
@@ -224,9 +224,9 @@ describe('Konami', () => {
 });
 
 describe('fases', () => {
-  it('são 12, cada uma com checkpoint e um chefe diferente', () => {
+  it('são 15, cada uma com checkpoint e um chefe diferente', () => {
     const all = LEVELS.map(compile);
-    expect(new Set(all.map(l => l.boss.id)).size).toBe(12);
+    expect(new Set(all.map(l => l.boss.id)).size).toBe(15);
     for (const l of all) expect(l.checkpoints.length).toBeGreaterThan(0);
   });
   it('partida nova nasce em chão firme em todo checkpoint', () => {
@@ -238,7 +238,7 @@ describe('fases', () => {
       }
     });
   });
-  it('mundo novo não herda a grade alterada pelo chefe', () => { expect(compile(LEVELS[2]).grid.cells).not.toBe(compile(LEVELS[2]).grid.cells); });
+  it('mundo novo não herda a grade alterada pelo chefe', () => { expect(compile(LEVELS[4]).grid.cells).not.toBe(compile(LEVELS[4]).grid.cells); });
 });
 
 describe('dados salvos', () => {

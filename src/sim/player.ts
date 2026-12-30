@@ -1,5 +1,6 @@
 import { FEEL, TILE, VIEW_H } from './const';
 import { BUFF_WARN, ENERGY, HANGOVER, type BuffId } from './energy';
+import { DOOR, lane, scaleAt, WALL_TOP } from './frente';
 import { isSolid, moveX, moveY, T, under, type Body } from './physics';
 import type { Input, Painter, Run } from './types';
 import { WEAPONS, type Shot, type Weapon } from './weapons';
@@ -63,6 +64,10 @@ export class Player implements Body {
   snare = 0;
   /** Janela do parry: pulo apertado no ar há pouco. */
   parryT = 0;
+  /** Fase de frente: visto de costas, atira para dentro da tela. */
+  back = false;
+  /** Com água pela cintura: anda devagar; deitado, mergulha e nada acerta. */
+  wet = false;
   private slideDir = 1;
   private slideWait = 0;
   private lowRoof = false;
@@ -118,9 +123,10 @@ export class Player implements Body {
       this.dir = dx < 0 ? -1 : 1;
     } else if (i.x !== 0 && !this.slide) this.dir = i.x;
 
+    this.wet = w.grid.atPx(this.x, this.y - 6) === T.WATER;
     const slow = this.clingers > 0 ? 0.45 : 1;
     const boost = this.buff ? ENERGY[this.buff].run : this.hang > 0 ? HANGOVER.run : 1;
-    const want = lock || this.prone ? 0 : i.x * FEEL.run * slow * boost;
+    const want = lock || this.prone ? 0 : i.x * FEEL.run * slow * boost * (this.wet ? 0.62 : 1);
     const acc = this.grounded ? FEEL.accel : FEEL.airAccel;
     this.vx += Math.max(-acc, Math.min(acc, want - this.vx));
     if (this.slide > 0) this.vx = this.slideDir * FEEL.slide;
@@ -130,7 +136,7 @@ export class Player implements Body {
     this.aim = this.pickAim(i, lock);
     this.setHurt();
     this.stepSpecial(w, i);
-    if (!this.special) this.shoot(w, i);
+    if (!this.special && !this.dived) this.shoot(w, i);
     this.walk = this.grounded && Math.abs(this.vx) > 0.3 ? this.walk + Math.abs(this.vx) * 0.13 : 0;
   }
 
@@ -244,7 +250,7 @@ export class Player implements Body {
     moveY(this, this.vy, w.grid, true);
     this.grounded = false;
     this.lowRoof = this.under(w);
-    this.y = Math.max(w.cam.y + (w.sky ? 56 : 20) + this.h, Math.min(w.cam.y + VIEW_H - (w.sky ? 34 : 8), this.y)); // na luta aérea, o rádio e a barra do chefe ocupam as bordas
+    this.y = Math.max(w.cam.y + (w.front ? 140 : w.sky ? 56 : 20) + this.h, Math.min(w.cam.y + VIEW_H - (w.sky ? 34 : 8), this.y)); // na luta aérea, o rádio e a barra do chefe ocupam as bordas
   }
   /** As asas acabaram em cima de um poço: elas ainda levam o Téo até o chão mais próximo. */
   private stepCarry(w: World, to: { x: number; y: number }): void {
@@ -342,11 +348,18 @@ export class Player implements Body {
     h.y = this.y - (this.prone ? 0 : 2);
     h.w = this.prone ? 20 : 8;
     h.h = this.prone ? 8 : 20;
+    if (this.dived) h.y = -9999; // debaixo d'água nada alcança; a água eletrificada olha `wet`
   }
+  get dived(): boolean { return this.wet && this.prone && !this.slide; }
 
   private get shoulder(): number { return this.flipped ? this.y - this.h + SHOULDER : this.y - SHOULDER; }
   private muzzle(i: Input): Shot {
     if (i.mouse && !this.prone) return { x: this.x + this.mdx * 17, y: this.shoulder + this.mdy * 17, dx: this.mdx, dy: this.mdy };
+    if (this.back) {
+      // Mira na própria faixa: o tiro fecha para o centro junto com o corredor.
+      const y = this.y - (this.prone ? 10 : 34), dx = lane(this.x, 0) - this.x, dy = WALL_TOP - y, d = Math.hypot(dx, dy);
+      return { x: this.x, y, dx: dx / d, dy: dy / d };
+    }
     const a = AIMS[this.aim];
     if (this.flipped) return { x: this.x + a.mx * this.dir, y: this.y - this.h - AIMS[UPSIDE[this.aim]].my, dx: a.dx * this.dir, dy: a.dy };
     return { x: this.x + a.mx * this.dir, y: this.y + a.my, dx: a.dx * this.dir, dy: a.dy };
@@ -450,14 +463,22 @@ export class Player implements Body {
   }
 
   /** x e dir de fora servem aos clones do bug "Téo duplicado". */
-  draw(p: Painter, x = this.x, dir = this.dir): void {
+  draw(p: Painter, x = this.x, dir = this.dir, door = 0): void {
     if (this.out) return;
+    if (door) {
+      const k = Math.min(1, door / (DOOR * 0.8)), y = this.y - k * 96, s = scaleAt(y), mid = Math.floor(x / 480) * 480 + 240;
+      p.sprite(`teo_b_r${Math.floor(door / 5) % 8}`, x + (mid - x) * k, y - 23 * s, false, false, 1, 0, s);
+      return;
+    }
     if (this.dead) { p.sprite('teo_dead', this.x, this.y - 12, this.dir < 0, false, 1, this.dead * 0.12 * -this.dir); return; }
     if (this.airborne) p.sprite(p.t % 12 < 6 ? 'asa0' : 'asa1', x - dir * 3, this.y - 20, dir < 0);
     if (this.invuln > 0 && this.invuln % 6 < 3) return;
     const leg: LegId = !this.grounded ? 'jump' : this.walk > 0 ? LEGS[this.vx * this.dir < 0 ? 8 - (Math.floor(this.walk) % 8) : 1 + (Math.floor(this.walk) % 8)] : 'stand';
     // Meia-volta mais espelho = de ponta-cabeça.
-    if (this.slide > 0 || (this.h < 26 && this.lowRoof)) p.foot('teo_desliza', x, this.y, dir < 0);
+    if (this.back) p.rect(x - 9, this.safeY - 1, 18, 2, 0x000000, 0.35);
+    if (this.dived) p.foot('teo_mergulho', x, this.y - 12, dir < 0);
+    else if (this.back && this.slide <= 0) p.foot(this.prone ? 'teo_b_p' : `teo_b_${leg}`, x, this.y, dir < 0);
+    else if (this.slide > 0 || (this.h < 26 && this.lowRoof)) p.foot('teo_desliza', x, this.y, dir < 0);
     else if (this.flipped) p.sprite(FRAMES[UPSIDE[this.aim]][leg], x, this.y - this.h + 22, dir > 0, false, 1, Math.PI);
     else p.foot(FRAMES[this.aim][leg], x, this.y, dir < 0);
     if (this.parryT > 0) for (let k = 0; k < 6; k++) { const a = p.t * 0.4 + k * 1.05; p.rect(x + Math.cos(a) * 17 - 1, this.y - 14 + Math.sin(a) * 17 - 1, 3, 3, 0xff70c0); }

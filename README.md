@@ -17,7 +17,7 @@ npm run dev
 | `npm run dev` | Servidor de desenvolvimento, com menu de debug em **F2** |
 | `npm run build` | Checa os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` para conferir. Abrir o `index.html` direto do disco não funciona: módulos JS exigem HTTP |
-| `npm test` | Regras, robô que atravessa as 12 fases e prova de esquiva dos chefes finais (Node, 1 a 2 minutos) |
+| `npm test` | Regras, robô que atravessa as 15 fases e prova de esquiva dos chefes finais (Node, 1 a 2 minutos) |
 
 Testes no navegador (precisam do Playwright, que não vem instalado para manter o projeto leve). Com
 o `npm run dev` ligado:
@@ -65,8 +65,8 @@ drone de tempos em tempos.
 | C | Café (comum) | 8 s andando e atirando um pouco mais rápido. A xícara também absorve um toque, mas não quedas |
 | E | Monstrão 220V (raro) | 10 s com velocidade e cadência bem maiores; encostar derruba inimigos comuns. Depois, 2 s de ressaca |
 | A | Touro Alado (raro) | 10 s voando. No fim, plana até um chão seguro |
-| V | Crachá | Mais uma vida (fases 2, 4 e 5 e Gestora) |
-| R | Já tentou reiniciar? | Limpa a tela (fase 5) |
+| V | Crachá | Mais uma vida (Almoxarifado, Reunião, Núcleo e Gestora) |
+| R | Já tentou reiniciar? | Limpa a tela (Núcleo de Impressão) |
 
 Só um energético vale por vez: pegar outro substitui. O tempo aparece abaixo da barra de especial e
 pisca nos últimos 2 segundos. Morrer ou trocar de fase encerra o efeito; pausar congela.
@@ -94,9 +94,22 @@ Todos também usam:
 **CHEFES: OS CLIENTES**, no menu, joga só essas lutas e não mexe no progresso da campanha. Em
 desenvolvimento, **F2** vai direto a qualquer chefe e entrega qualquer item.
 
+## Três jeitos novos de jogar
+
+| Fase | Como se joga | Chefe |
+|---|---|---|
+| 2. Jardim Alagado | Dois andares e água embaixo. **↓ na água mergulha** e nada acerta, menos quando a água pisca: aí leva choque | Irrigação Inteligente |
+| 4. Túnel de Cabos | Vista de trás. Ande para os lados e atire para o fundo: derrube as câmeras, depois o quadro, e a porta abre | Firewall |
+| 7. A Fachada | Subida por fora do prédio, com dois caminhos por andar, calhas que transbordam e andaimes | Split de 90 mil BTUs |
+
+**Por que o túnel não é 3D de verdade.** A simulação continua plana: o "fundo" é só uma altura da tela
+(`y` menor é mais longe), e `src/sim/frente.ts` diz o tamanho das coisas em cada altura. Assim, pulo,
+tiro, colisão e testes são os mesmos das outras fases. A desvantagem é que o Téo não anda para o
+fundo, só entre as salas.
+
 ## Chamado Supremo (final do jogo)
 
-**Fases mais difíceis.** As 9 primeiras fases ficaram mais longas. Cada uma tem pelo menos 3 armadilhas
+**Fases mais difíceis.** As fases ficaram mais longas. Cada uma tem pelo menos 3 armadilhas
 diferentes, um mini-chefe e um segredo (procure uma parede com uma rachadura discreta). Tudo pisca e faz
 som antes de ferir, e há checkpoint antes dos trechos pesados.
 
@@ -154,7 +167,7 @@ Por onde começar a ler: `src/sim/const.ts` (os números do controle), `src/sim/
 ## Por que foi feito assim
 
 **Simulação separada do Phaser.** Como `src/sim` é TypeScript puro, dá para jogar uma fase inteira em
-Node em menos de dois segundos. Foi assim que os testes acharam degraus altos demais na fase 3, que
+Node em menos de dois segundos. Foi assim que os testes acharam degraus altos demais na Sala dos Servidores, que
 no olho passariam. O custo é não usar a física pronta do Phaser, mas um run-and-gun precisa de pouco:
 caixas contra blocos (`physics.ts`, ~100 linhas).
 

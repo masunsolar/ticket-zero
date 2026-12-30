@@ -11,6 +11,9 @@ export const THEMES: Record<ThemeId, Theme> = {
   pampa: { top: 0x8a5a30, topHi: 0xd09050, body: 0x4a3428, bodyLo: 0x36261e, plat: 0xa07040, platLo: 0x603c22, sky: [0x3a2850, 0xe08048], wall: 0x5a3a34, line: 0x442a28, accent: 0xf0c050 },
   reparticao: { top: 0x6a7a50, topHi: 0xa8b880, body: 0x4a4a3c, bodyLo: 0x36362c, plat: 0xb0a888, platLo: 0x6a6450, sky: [0x34382e, 0x787a5c], wall: 0x7a7860, line: 0x5e5c48, accent: 0xe04848 },
   infinito: { top: 0x982838, topHi: 0xff7070, body: 0x2a1828, bodyLo: 0x1c0f1c, plat: 0xd8c0a0, platLo: 0x806050, sky: [0x100818, 0x4a1430], wall: 0x2e1226, line: 0x1c0a18, accent: 0xf0d020 },
+  jardim: { top: 0x3a8a3a, topHi: 0x90d860, body: 0x5a4030, bodyLo: 0x432f24, plat: 0x9a7048, platLo: 0x5e4430, sky: [0x24305a, 0xc87060], wall: 0x28583e, line: 0x1c4030, accent: 0xf0d060 },
+  tunel: { top: 0x4a5468, topHi: 0x7a88a0, body: 0x2a3040, bodyLo: 0x1c202c, plat: 0x6a7488, platLo: 0x3a4254, sky: [0x10141e, 0x2a3244], wall: 0x343c50, line: 0x1a1e2a, accent: 0xf0a030 },
+  fachada: { top: 0x7a7488, topHi: 0xb0a8c0, body: 0x4a4458, bodyLo: 0x363144, plat: 0x9a94a8, platLo: 0x565066, sky: [0x0e1226, 0x34385e], wall: 0x3c3a54, line: 0x2a283e, accent: 0xf0d890 },
   laboratorio: { top: 0x3a9a90, topHi: 0x90e0d0, body: 0x3a5058, bodyLo: 0x2c3e46, plat: 0xb8c8cc, platLo: 0x6a8088, sky: [0x24404a, 0x5a8a8c], wall: 0x587c80, line: 0x48686e, accent: 0xf0d020 },
 };
 
@@ -32,6 +35,7 @@ export function tileset(id: ThemeId): Pix {
     if (id === 'almoxarifado') for (let k = 0; k < 16; k++) for (let j = 1; j < 5; j++) if ((k + j) % 8 < 4) p.set(i * 16 + k, j, 'k');
     if (id === 'servidores') for (let k = 2; k < 16; k += 4) p.rect(i * 16 + k, 2, 2, 2, t.body);
   }
+  if (id === 'jardim') for (let k = 0; k < 48; k += 3) p.rect(k, 5, 2, 1 + ((k * 7) % 4), t.top);
   p.rect(16, 0, 1, 16, t.topHi).rect(47, 0, 1, 16, t.bodyLo);
   for (const i of [5, 6, 7]) { p.rect(i * 16, 0, 16, 6, t.plat).rect(i * 16, 0, 16, 1, mix(t.plat, 0xffffff, 0.35)).rect(i * 16, 5, 16, 2, t.platLo); }
   p.rect(98, 7, 3, 5, t.platLo).rect(123, 7, 3, 5, t.platLo);
@@ -99,6 +103,40 @@ export function farLayer(id: ThemeId): Pix {
       const k = rnd(i * 5) , w = 18 + k * 30, x = rnd(i) * (480 - w), y = rnd(i * 3) * 250, c = mix(dark, 0xd8c0a0, 0.03 + k * 0.1);
       p.rect(x, y, w, w * 0.55, c).rect(x, y, w, 3, mix(c, 0xe04848, 0.2)).rect(x + 4, y + w * 0.25, w * 0.6, 1, dark).rect(x + 4, y + w * 0.4, w * 0.4, 1, dark);
     }
+  } else if (id === 'jardim') {
+    // fim de tarde: o prédio da empresa ao fundo e copas de árvore
+    p.ellipse(110, 120, 22, 22, 0xf8d080);
+    p.rect(250, 40, 130, 230, dark).rect(256, 34, 40, 8, dark);
+    for (let y = 52; y < 200; y += 16) for (let x = 260; x < 372; x += 14) p.rect(x, y, 8, 9, rnd(x * 3 + y) > 0.5 ? 0xe0b860 : mid);
+    for (let i = 0; i < 22; i++) p.ellipse(i * 22 + 8, 196 + rnd(i) * 22, 20, 24, i % 2 ? 0x1c4034 : 0x24503c);
+    p.rect(0, 210, 480, 60, 0x1c4034);
+  } else if (id === 'fachada') {
+    // cidade à noite vista do alto, sob chuva
+    for (let i = 0; i < 20; i++) { const h = 40 + rnd(i * 3) * 120, x = i * 24; p.rect(x, 270 - h, 22, h, dark); for (let j = 0; j < 24; j++) if (rnd(i * 17 + j) > 0.55) p.rect(x + 3 + (j % 3) * 6, 276 - h + Math.floor(j / 3) * 10, 3, 4, j % 4 ? 0xd8b868 : 0x70a0c8); }
+    for (let i = 0; i < 90; i++) { const x = rnd(i) * 480, y = rnd(i * 7) * 260; p.line(x, y, x - 3, y + 9, 0x5a6a92); }
+  } else if (id === 'tunel') {
+    // corredor em perspectiva; as medidas batem com sim/frente.ts (fundo 160 a 320, chão de 128 a 224)
+    const m = (x: number, y: number): number => 240 + (x - 240) * (0.4 + 0.6 * Math.max(0, Math.min(1.5, (y - 128) / 96)));
+    for (let y = 0; y < 270; y++) {
+      const k = y >= 128 ? (y - 128) / 96 : Math.max(0, (50 - y) / 50), half = 240 * (0.4 + 0.6 * k);
+      const back = y >= 50 && y < 128;
+      for (let x = 0; x < 480; x++) {
+        const d = Math.abs(x - 240);
+        // Parede lateral: a profundidade vem da distância ao centro.
+        const depth = Math.max(0, (d - 96) / 144);
+        const c = back && d <= 96 ? t.wall : d > half || back ? mix(0x1c2230, 0x4a5670, depth) : y >= 128 ? mix(0x22283a, 0x566078, k) : mix(0x161a26, 0x343c52, k);
+        p.set(x, y, c);
+      }
+    }
+    for (let i = -6; i <= 6; i++) { const x = 240 + i * 40; for (let y = 128; y < 270; y++) p.set(m(x, y), y, t.line); }
+    for (let i = 0; i <= 7; i++) { const y = 128 + 96 * (i / 6) ** 1.7, h = 240 * (0.4 + 0.6 * ((y - 128) / 96)); p.rect(240 - h, y, h * 2, 1, t.line); }
+    // anéis do túnel e cabos coloridos correndo para o fundo
+    for (const k of [0.16, 0.45, 0.85]) { const h = 96 + 144 * k, top = 50 * (1 - k), bot = 128 + 96 * k; for (const s of [-1, 1]) p.rect(240 + s * h - (s > 0 ? 4 : 0), top, 4 + k * 5, bot - top, 0x5a6680).rect(240 + s * h, top, 1, bot - top, 0x8a98b4); p.rect(240 - h, top, h * 2, 2 + k * 4, 0x5a6680); }
+    [0x18c0e0, 0xe03a9a, 0xf0d020, 0x50c070].forEach((c, i) => { for (const s of [-1, 1]) p.line(240 + s * 96, 62 + i * 9, 240 + s * 240, 26 + i * 26, mix(c, 0x1c2230, 0.35), 2); });
+    p.rect(144, 50, 192, 2, 0x8a98b4).rect(144, 126, 192, 2, t.line).rect(144, 50, 2, 78, 0x5a6680).rect(334, 50, 2, 78, 0x5a6680);
+    // a porta do fundo
+    p.box(214, 78, 52, 50, 0x5b6070, 0x9aa0ae, 0x2a2438).rect(239, 80, 2, 48, 0x181420).rect(222, 86, 36, 3, t.accent);
+    for (const x of [176, 304]) p.rect(x - 14, 56, 28, 4, 0xfff2b0);
   } else if (id === 'laboratorio') {
     // prateleiras de frascos atrás de um vidro
     for (let x = 0; x < 480; x += 96) p.rect(x, 0, 5, 270, dark);
@@ -143,6 +181,19 @@ export function nearLayer(id: ThemeId): Pix {
   } else if (id === 'infinito') {
     for (const [x, y0] of [[60, 0], [220, 0], [390, 0]]) for (let y = y0; y < 270; y++) { const s = Math.round(Math.sin((y / 270) * Math.PI * 2 + x) * 14); w(x + s, y, 7, 1, t.wall); w(x + s, y, 2, 1, 0x5a2040); }
     for (let x = 0; x < 480; x += 16) w(x, 262 - rnd(x) * 26, 16, 40, t.line);
+  } else if (id === 'tunel') {
+    return p; // a sala inteira está na camada distante
+  } else if (id === 'jardim') {
+    w(0, 186, 480, 84, t.wall);
+    for (let x = 0; x < 480; x += 12) p.ellipse(x + 6, 186 + rnd(x) * 5, 9, 9, t.wall);
+    for (let i = 0; i < 160; i++) w(rnd(i) * 480, 182 + rnd(i * 3) * 84, 3, 2, i % 3 ? 0x3a7a50 : t.line);
+    for (let x = 20; x < 480; x += 120) { w(x, 0, 5, 186, 0x4a3428); w(x, 0, 1, 186, 0x6a4c38); p.ellipse(x + 2, 6, 34, 20, 0x24503c).ellipse(x - 6, 2, 22, 13, 0x32684a); }
+  } else if (id === 'fachada') {
+    // pilares e janelas do prédio, com vãos para a cidade
+    for (let x = 0; x < 480; x += 160) {
+      w(x, 0, 100, 270, t.wall); w(x, 0, 2, 270, mix(t.wall, 0xffffff, 0.2)); w(x + 98, 0, 2, 270, t.line);
+      for (let y = 8; y < 270; y += 54) { w(x, y + 42, 100, 3, t.line); for (const dx of [12, 56]) { const lit = rnd(x + y * 3 + dx) > 0.6; w(x + dx, y, 32, 34, t.line); w(x + dx + 2, y + 2, 28, 30, lit ? 0xa88a50 : 0x24304a); w(x + dx + 15, y + 2, 2, 30, t.line); if (!lit) p.line(x + dx + 5, y + 14, x + dx + 13, y + 5, 0x4a5c80); } }
+    }
   } else if (id === 'laboratorio') {
     w(0, 168, 480, 102, t.wall); w(0, 168, 480, 3, 0xc8e0e0); w(0, 200, 480, 4, 0x3a9a90);
     for (let x = 0; x < 480; x += 32) { w(x, 171, 1, 99, t.line); w(x, 186 + ((x / 32) % 2) * 34, 32, 1, t.line); }

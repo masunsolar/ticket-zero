@@ -5,7 +5,7 @@ import type { Painter } from './types';
 import type { World } from './world';
 
 /** Topo onde dá para pisar. x é a borda esquerda, y o topo; dx/dy é o deslocamento no passo. */
-export interface Surface { x: number; y: number; w: number; dx: number; dy: number; on: boolean }
+export interface Surface { x: number; y: number; w: number; dx: number; dy: number; on: boolean; /** Piso que racha: passo em que alguém pisou. */ t0?: number }
 
 /** Peça de cenário com comportamento. Sempre função do tick, para ser previsível e testável. */
 export interface Prop {
@@ -175,6 +175,25 @@ export function makeProp(s: PropSpec): Prop {
           }
         },
         draw(p) { if (!taken) p.sprite('p_relogio', x, y + Math.sin(p.t * 0.08) * 2); },
+      };
+    }
+    case 'cascata': {
+      const wind = { x, y, w: s.w * TILE, h: s.h * TILE, fx: 0, fy: 0 };
+      let c = 0;
+      return {
+        wind,
+        step(w) {
+          c = (w.tick + phase) % s.period;
+          wind.fy = c > s.period * 0.5 ? 0.4 : 0; // mais forte que a subida do pulo: tem de esperar passar
+          if (c === Math.ceil(s.period * 0.5) - 40 && Math.abs(y + wind.h / 2 - w.cam.y - 135) < 200) w.sfx('aviso');
+        },
+        draw(p, w) {
+          if (y > w.cam.y + 290 || y + wind.h < w.cam.y - 20) return;
+          p.rect(x - 4, y - 6, wind.w + 8, 6, 0x6a7488);
+          const warn = c > s.period * 0.5 - 40;
+          if (wind.fy) p.rect(x, y, wind.w, wind.h, 0x3a90d0, 0.45);
+          for (let i = 0; i < (wind.fy ? 14 : warn ? 6 : 2); i++) p.rect(x + ((i * 37) % (wind.w - 2)), y + ((i * 53 + p.t * 6) % (wind.h - 14)), 2, 14, 0xc8ecff, 0.8);
+        },
       };
     }
     default: return makeTrap(s);

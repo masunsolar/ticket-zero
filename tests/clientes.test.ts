@@ -40,7 +40,7 @@ const normal = (w: World, before: string): void => {
 
 describe('bugs impossíveis', () => {
   it.each(ALL)('%s: avisa antes e volta ao normal sozinho, sem ferir quem está parado', k => {
-    const { w } = fight(4), before = tiles(w);
+    const { w } = fight(7), before = tiles(w);
     w.bugs.start(w, k);
     run(w, BUG_WARN - 2);
     expect(w.bugs.on(k)).toBe(false);
@@ -52,7 +52,7 @@ describe('bugs impossíveis', () => {
     normal(w, before);
   });
   it.each(ALL)('%s: morrer, vencer ou recomeçar desfaz na hora', k => {
-    const { w } = fight(6), before = tiles(w), p = w.players[0];
+    const { w } = fight(9), before = tiles(w), p = w.players[0];
     w.bugs.start(w, k); run(w, BUG_WARN + 20);
     p.kill(w);
     expect(w.bugs.kind).toBe(null);
@@ -67,7 +67,7 @@ describe('bugs impossíveis', () => {
     expect(new World(w.level, w.run).bugs.kind).toBe(null);
   });
   it('controles invertidos trocam os lados; no teto dá para andar e pular', () => {
-    const { w, b } = fight(4), p = w.players[0];
+    const { w, b } = fight(7), p = w.players[0];
     w.bugs.start(w, 'invertido'); run(w, BUG_WARN + 2);
     const x = p.x; run(w, 10, press({ x: 1 }));
     expect(p.x).toBeLessThan(x);
@@ -78,13 +78,13 @@ describe('bugs impossíveis', () => {
     expect(p.y).toBeGreaterThan(top + 20);
   });
   it('tela travada congela o mundo e volta em câmera lenta', () => {
-    const { w } = fight(4);
+    const { w } = fight(7);
     w.bugs.start(w, 'travado'); run(w, BUG_WARN + 2);
     const t = w.tick; run(w, 20); expect(w.tick).toBe(t);
     run(w, 60); const u = w.tick; run(w, 40); expect(w.tick - u).toBe(20);
   });
   it('voando com o Touro Alado a gravidade invertida não pega', () => {
-    const { w } = fight(4), p = w.players[0];
+    const { w } = fight(7), p = w.players[0];
     p.drink(w, 'asas');
     w.bugs.start(w, 'gravidade'); run(w, BUG_WARN + 30);
     expect(p.flipped).toBe(false);
@@ -92,9 +92,9 @@ describe('bugs impossíveis', () => {
 });
 
 describe('clientes', () => {
-  const N = [4, 5, 6, 7];
+  const N = [7, 8, 9, 10];
   it('são quatro, antes da última fase, e cada fase tem sua cena', () => {
-    expect(CLIENTS).toEqual([4, 7]);
+    expect(CLIENTS).toEqual([7, 10]);
     expect(CUTSCENES).toHaveLength(LEVELS.length + 1);
     // A entrada de cada um tem o pedido; a derrota é mostrada na cena seguinte.
     for (const n of N) {
@@ -125,7 +125,7 @@ describe('clientes', () => {
     expect(b.hp).toBeGreaterThan(b.maxHp * 0.95);
   });
   it('cumprir as amostras na ordem carrega o especial e não cura', () => {
-    const { w, b } = fight(6), p = w.players[0];
+    const { w, b } = fight(9), p = w.players[0];
     b.go('faz'); run(w, 45); b.go('parado');
     expect(b.task!.id).toBe('amostras');
     const hp = b.hp, spots = b.task!.spots.map(s => s.x);
@@ -137,20 +137,22 @@ describe('clientes', () => {
     expect(b.hp).toBe(hp);
   });
   it('Minutinho volta uma vez antes de cair; a Gestora tem três estágios', () => {
-    const a = fight(5); a.b.hp = 0; run(a.w, 3);
+    const a = fight(8); a.b.hp = 0; run(a.w, 3);
     expect(a.w.state).toBe('boss'); expect(a.b.hp).toBeGreaterThan(0);
     run(a.w, 20); a.b.hp = 0; run(a.w, 3);
     expect(a.w.state).toBe('clear');
-    const g = fight(7);
+    const g = fight(10);
     expect(g.b.stages).toBe(3);
     g.b.hp = g.b.maxHp * 0.6; run(g.w, 2); expect(g.b.stage).toBe(2);
     g.b.hp = g.b.maxHp * 0.3; run(g.w, 2); expect(g.b.stage).toBe(3);
   });
   it('save antigo: quem estava na última fase continua nela', () => {
-    expect(parseSave('{"reached":4}').reached).toBe(8);
-    expect(parseSave('{"reached":3}').reached).toBe(3);
-    expect(parseSave('{"reached":8,"version":2,"finished":true}').reached).toBe(9);
-    expect(parseSave('{"reached":8,"version":2}').reached).toBe(8);
-    expect(parseSave('{"reached":4,"version":2}').reached).toBe(4);
+    expect(parseSave('{"reached":4}').reached).toBe(11);
+    expect(parseSave('{"reached":3}').reached).toBe(5);
+    expect(parseSave('{"reached":8,"version":2,"finished":true}').reached).toBe(12);
+    expect(parseSave('{"reached":8,"version":2}').reached).toBe(11);
+    expect(parseSave('{"reached":4,"version":2}').reached).toBe(7);
+    expect(parseSave('{"reached":11,"version":3}').reached).toBe(14);
+    expect(parseSave('{"reached":3,"version":4}').reached).toBe(3);
   });
 });

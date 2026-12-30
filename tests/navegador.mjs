@@ -60,7 +60,7 @@ async function chefes() {
   await keys(page, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter', 'Enter'); await page.waitForTimeout(400);
   await shot('b_cena'); await keys(page, 'Escape'); await page.waitForTimeout(500);
   const r = await world(page, (w, s) => ({ n: s.data_.level, cp: w.checkpoint, ultimo: w.level.checkpoints.length - 1, b: w.run.bosses }));
-  check('Chefes: abre na antessala do cliente escolhido', r.n === 7 && r.cp === r.ultimo && r.b, JSON.stringify(r));
+  check('Chefes: abre na antessala do cliente escolhido', r.n === 10 && r.cp === r.ultimo && r.b, JSON.stringify(r));
   await world(page, w => { w.god = true; for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]); });
   await page.waitForTimeout(3500);
   await world(page, w => { w.boss.hp = 0; });
@@ -100,7 +100,7 @@ async function progresso() {
   check('save: ABRIR CHAMADO começa do início', await fase() === 0);
   check('save: recomeçar não apaga o progresso', (await saved(page)).reached === 3);
   await page.context().clearCookies(); await page.evaluate(() => localStorage.setItem('ticket-zero', '{"reached":2,"version":3}')); await recarrega();
-  check('save: aproveita o progresso antigo do localStorage', await fase() === 2);
+  check('save: aproveita o progresso antigo do localStorage', await fase() === 4);
   await page.context().clearCookies(); await page.evaluate(() => { localStorage.clear(); document.cookie = 'ticket-zero=%E0%A4%A'; }); await recarrega();
   check('save: cookie corrompido não trava', await fase() === 0);
   check('save sem erro no console', !errors.length, errors.join('|')); await browser.close();
@@ -148,7 +148,7 @@ async function velocidade() {
 async function final() {
   const { browser, page, errors } = await open();
   for (const [diff, form, volta] of [[1, 1, 1], [1, 2, 2], [1, 3, 3], [2, 3, 1]]) {
-    await jump(page, 11, { checkpoint: 0, retry: true, form }, diff);
+    await jump(page, 14, { checkpoint: 0, retry: true, form }, diff);
     await page.waitForTimeout(1500);
     await world(page, w => { const p = w.players[0]; w.god = false; w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.bugs.start(w, 'invertido'); p.s.cafe = false; p.s.lives = 1; p.invuln = 0; p.kill(w); });
     await page.waitForFunction(() => window.__game.scene.getScene('jogo').over, null, { timeout: 8000 });
@@ -162,7 +162,7 @@ async function final() {
     check(`queda na forma ${form} (dificuldade ${diff}): volta na forma ${volta} em menos de 2 s`, ms < 2000 && r.form === volta && !r.tiros && !r.bug && !r.lento && r.ceu === (volta === 2) && r.asas === r.ceu && r.cont === (diff === 2 ? 1 : 3), `${ms} ms ${JSON.stringify(r)}`);
   }
   // Golpe final em câmera lenta; depois a velocidade do som e do mundo volta ao normal.
-  await jump(page, 11, { checkpoint: 0, retry: true, form: 3, god: true }); await page.waitForTimeout(1200);
+  await jump(page, 14, { checkpoint: 0, retry: true, form: 3, god: true }); await page.waitForTimeout(1200);
   await world(page, w => { w.bossIntro = 0; w.boss.hp = 0; });
   await page.waitForTimeout(900);
   const lento = await world(page, w => w.slowT); await page.screenshot({ path: 'shots/f_golpe.png' });
@@ -174,14 +174,14 @@ async function final() {
 
 async function custo() {
   // Forma 2 da fusão, todos os ataques emendados, com o pool de tiros no limite: a cena mais cheia do jogo.
-  await cheia('tempestade', 11, 0, w => {
+  await cheia('tempestade', 14, 0, w => {
     w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.45; w.boss.dyingStep = () => {};
     const step = w.step.bind(w);
     w.step = i => { w.boss.hp = w.boss.maxHp * 0.45; return step(i); };
   }, { retry: true, form: 2 });
-  await cheia('fase final', 8, 2);
+  await cheia('fase final', 11, 2);
   // Luta com a Gestora no terceiro estágio e o piso desmoronando e voltando o tempo todo.
-  await cheia('clientes', 7, 1, w => {
+  await cheia('clientes', 10, 1, w => {
     w.bossIntro = 0;
     for (let k = 0; k < 900 && w.state !== 'boss'; k++) w.step([{ x: 1, y: 0, jump: false, jumpPressed: false, fire: false, firePressed: false, lock: false }]);
     w.bossIntro = 0; w.boss.hp = w.boss.maxHp * 0.6; w.boss.dyingStep = () => {};
@@ -231,8 +231,8 @@ async function vazamento() {
     const own = await page.evaluate(() => { const g = window.__game, n = e => e.eventNames().reduce((s, k) => s + e.listenerCount(k), 0); return { ouvintes: n(g.events) + n(g.scale) + g.scene.scenes.reduce((s, c) => s + n(c.events), 0), texturas: Object.keys(g.textures.list).length }; });
     return { mb: +(m.JSHeapUsedSize / 1e6).toFixed(1), dom: m.JSEventListeners, ...own };
   };
-  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 12); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
-  await cycle(12); const a = await measure();
+  const cycle = async n => { for (let i = 0; i < n; i++) { await jump(page, i % 15); await page.waitForTimeout(90); if (i % 5 === 4) { await page.evaluate(() => { window.__game.scene.stop('jogo'); window.__game.scene.start('titulo'); }); await page.waitForTimeout(60); } } };
+  await cycle(15); const a = await measure();
   await cycle(60); const b = await measure();
   check('60 reinícios não acumulam memória nem ouvintes', b.mb - a.mb < 4 && b.dom <= a.dom && b.ouvintes <= a.ouvintes && b.texturas === a.texturas, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
   check('reinícios sem erro', !errors.length, errors.join('|')); await browser.close();

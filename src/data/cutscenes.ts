@@ -33,12 +33,24 @@ export const CUTSCENES: Shot[][] = [
   [
     { bg: 'escritorio', actors: [{ f: 'teo_calmo', x: 170, y: 176, n: 2 }, { f: 'vald_idle', x: 320, y: 176, n: 2, flip: true }],
       lines: [['valdemar', 'TÁ BOM... TALVEZ EU TENHA MEXIDO UM POUQUINHO.'], ['teo', 'VOU ANOTAR NO TICKET: "CAUSA RAIZ: USUÁRIO".']] },
+    { bg: 'jardim', title: 'ATALHO PELO JARDIM', actors: [{ f: 'd_arbusto', x: 90, y: 176, n: 2 }, { f: 'd_poste', x: 400, y: 176, n: 2 }, { f: 'teo_f_r0', x: 160, y: 176, n: 2, anim: 'teo_f_r', walk: 0.25 }],
+      lines: [['duda', 'O ALMOXARIFADO FICA ATRÁS DO JARDIM. SÓ QUE A IRRIGAÇÃO INTELIGENTE SE ATUALIZOU.'], ['teo', 'E?'], ['duda', 'E AGORA ELA ACHA QUE O JARDIM É UM ARROZAL.']] },
+  ],
+  [
+    { bg: 'jardim', actors: [{ f: 'irr_corpo', x: 330, y: 176, n: 1 }, { f: 'irr_cab0', x: 270, y: 170, n: 1 }, { f: 'teo_calmo', x: 150, y: 176, n: 2 }],
+      lines: [['teo', 'REGISTRO FECHADO. NA MÃO. COMO EM 1987.'], ['duda', 'ANOTA: "DISPOSITIVO INTELIGENTE SUBSTITUÍDO POR TORNEIRA".']] },
     { bg: 'almoxarifado', actors: [{ f: 'teo_f_r0', x: 120, y: 176, n: 2, anim: 'teo_f_r', walk: 0.25 }, { f: 'd_caixas', x: 380, y: 176, n: 2 }],
       lines: [['duda', 'O PAPEL TODO DO PRÉDIO ESTÁ INDO PRO ALMOXARIFADO. SOZINHO.'], ['duda', 'DESCE LÁ. E CUIDADO COM AS PRENSAS: ELAS NÃO ABREM CHAMADO ANTES.']] },
   ],
   [
     { bg: 'almoxarifado', actors: [{ f: 'saur_corpo', x: 310, y: 170 }, { f: 'saur_cabeca2', x: 240, y: 176 }, { f: 'teo_calmo', x: 130, y: 176, n: 2 }],
       lines: [['teo', 'PAPEL ATOLADO. RESOLVIDO EM PRIMEIRO NÍVEL.'], ['kaua', 'NOSSA, QUE LEGAL! POSSO LEVAR ELE PRA CASA?']] },
+    { bg: 'tunel', title: 'SUBSOLO, TÚNEL DE CABOS', actors: [{ f: 'teo_b_r0', x: 240, y: 176, n: 2, anim: 'teo_b_r' }],
+      lines: [['duda', 'O CAMINHO PRA SALA DOS SERVIDORES É RETO. RETO E ESCURO.'], ['teo', 'TEM ALGUÉM DE GUARDA?'], ['duda', 'CÂMERAS, CLIENTES PERDIDOS E UM FIREWALL QUE LEVOU O NOME A SÉRIO.']] },
+  ],
+  [
+    { bg: 'tunel', actors: [{ f: 'fw_nucleo1', x: 240, y: 128 }, { f: 'teo_b_stand', x: 240, y: 176, n: 2 }], sfx: 'liberado',
+      lines: [['teo', 'REGRA CRIADA: "LIBERAR TÉO". PRIORIDADE 1.'], ['duda', 'TEMPORÁRIA?'], ['teo', 'TODA REGRA TEMPORÁRIA É ETERNA.']] },
     { bg: 'servidores', actors: [{ f: 'd_rack', x: 110, y: 176, n: 2 }, { f: 'd_rack', x: 370, y: 176, n: 2 }, { f: 'kaua_ops', x: 240, y: 176, n: 2 }], sfx: 'choque',
       lines: [['duda', 'O SINAL DELA SOBE PELA SALA DOS SERVIDORES. O ELEVADOR PAROU.'], ['kaua', 'ENTÃO... LEMBRA DAQUELE CABO AZUL?'], ['duda', 'VAI PELA ESCADA DO RACK, TÉO. E NÃO PISA ONDE PISCA.']] },
   ],
@@ -51,6 +63,12 @@ export const CUTSCENES: Shot[][] = [
   [
     { bg: 'diretoria', actors: [{ f: 'prazo_agacha', x: 310, y: 176, n: 2, flip: true }, { f: 'teo_calmo', x: 160, y: 176, n: 2 }],
       lines: [['prazo', 'OK... PODEMOS... REAGENDAR.'], ['teo', 'MANDA O CONVITE. EU VOU RECUSAR.']] },
+    { bg: 'fachada', title: 'DO LADO DE FORA', actors: [{ f: 'teo_f_stand', x: 150, y: 176, n: 2 }, { f: 'd_arcond', x: 360, y: 176, n: 2 }], sfx: 'erro',
+      lines: [['duda', 'O CRACHÁ DO DIRETOR TRANCOU TODAS AS PORTAS. E O PRÉDIO DO CLIENTE SÓ TEM PASSARELA NO TERRAÇO.'], ['teo', 'E COMO EU CHEGO NO TERRAÇO?'], ['duda', 'COMO ESTÃO SEUS JOELHOS?']] },
+  ],
+  [
+    { bg: 'fachada', actors: [{ f: 'split_corpo', x: 320, y: 176 }, { f: 'teo_calmo', x: 150, y: 176, n: 2 }],
+      lines: [['teo', 'DESLIGUEI O AR. VINTE E TRÊS GRAUS. PELA PRIMEIRA VEZ TODO MUNDO VAI CONCORDAR.'], ['duda', 'JÁ ABRIRAM DOIS CHAMADOS: UM DE CALOR E UM DE FRIO.']] },
     { bg: 'laboratorio', title: 'CAPÍTULO: OS CLIENTES', actors: [{ f: 'd_analisador', x: 380, y: 176, n: 1 }, { f: 'd_geladeira', x: 70, y: 176, n: 1 }, { f: 'teo_f_r0', x: 150, y: 176, n: 2, anim: 'teo_f_r', walk: 0.25 }],
       lines: [['duda', 'O CAMINHO PRO NÚCLEO PASSA PELO LABORATÓRIO DE UM CLIENTE. E TEM QUATRO CHAMADOS LÁ.'], ['teo', 'DEIXA EU ADIVINHAR: ELES QUEREM QUE EU FAÇA O TRABALHO DELES.'], ['duda', 'JÁ QUE VOCÊ VAI ESTAR CONECTADO...']] },
     ask('urgencia', 'TICKET #848: LIBERAR LAUDOS', 'd_etiquetadora', [['urgencia', 'JÁ QUE VOCÊ ESTÁ CONECTADO, LIBERA OS LAUDOS PRA MIM? SÃO SÓ OS DE HOJE. E OS DE MARÇO.'], ['teo', 'EU SOU DO SUPORTE. QUEM LIBERA LAUDO É QUEM ASSINA O LAUDO.'], ['urgencia', 'MAS É URGENTE!']]),

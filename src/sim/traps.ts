@@ -1,5 +1,6 @@
-import { TILE } from './const';
-import { isSolid } from './physics';
+import { TILE, VIEW_W } from './const';
+import { BACK, FRONT, lane, scaleAt } from './frente';
+import { isSolid, T } from './physics';
 import type { Prop, Surface } from './props';
 import type { ItemId, Painter } from './types';
 import type { World } from './world';
@@ -27,6 +28,12 @@ export type TrapSpec =
   | { t: 'queda'; x: number; y: number; len: number; skin: 'forro' | 'laudos' | 'toner' }
   /** Vazamento de toner em intervalos. */
   | { t: 'goteira'; x: number; y: number; period: number; phase?: number }
+  /** Água eletrificada em intervalos: fere quem estiver com o pé nela, mesmo mergulhado. */
+  | { t: 'raia'; x: number; y: number; w: number; period: number; phase?: number }
+  /** Fase de frente: descarga que vem do fundo pelo piso inteiro. Só pulando. x, y = canto da sala no chão. */
+  | { t: 'viga'; x: number; y: number; period: number; phase?: number }
+  /** Fase de frente: bobina de cabo que rola do fundo por uma faixa sorteada. Pular ou sair da faixa. */
+  | { t: 'rolo'; x: number; y: number; period: number; phase?: number }
   /** Prêmio escondido. */
   | { t: 'segredo'; x: number; y: number; item: ItemId };
 
@@ -34,6 +41,38 @@ const seen = (w: World, x: number, y: number): boolean => x > w.cam.x - 24 && x 
 const blink = (p: Painter, n = 8): boolean => p.t % n < n / 2;
 /** Passos desde o disparo. Disparo "no futuro" (tick rebobinado) vale como nunca. */
 const since = (w: World, t0: number): number => (t0 > w.tick ? Infinity : w.tick - t0);
+
+const here = (w: World, x: number): boolean => Math.abs(x - w.cam.x) < 16;
+/** Quem está com o pé na água entre x0 e x1 leva o choque. */
+export function shockWater(w: World, x0: number, x1: number): void {
+  for (const p of w.players) if (p.alive && p.wet && p.x > x0 && p.x < x1) w.hurtPlayer(p);
+}
+/** level: 1 = aviso, 2 = ligada. */
+export function drawShockWater(p: Painter, w: World, x0: number, x1: number, y: number, level: number): void {
+  if (!level || (level === 1 && !blink(p))) return;
+  const a = Math.max(x0, w.cam.x), b = Math.min(x1, w.cam.x + VIEW_W);
+  p.rect(a, y, b - a, 3, level === 2 ? 0xfff27a : 0xff8a30);
+  if (level === 2) for (let i = a; i < b; i += 16) p.foot(p.t % 6 < 3 ? 'p_raio0' : 'p_raio1', i + 8, y + 2);
+}
+
+const ROLL = 104;
+/** Passos da descarga entre o fundo e a frente. */
+export const BEAM = 110;
+const beamY = (c: number): number => BACK + (FRONT - BACK) * (c / BEAM) ** 1.5;
+/** Descarga pelo piso: c = passos desde que saiu do fundo. */
+export function stepBeam(w: World, c: number): void {
+  if (c === 0) w.sfx('aviso');
+  if (c === BEAM - 10) w.sfx('choque');
+  const y = beamY(c);
+  if (y > FRONT - 7 && y < FRONT + 4) w.hurtRect(w.cam.x, FRONT - 7, VIEW_W, 7);
+}
+export function drawBeam(p: Painter, w: World, c: number): void {
+  const y = beamY(c);
+  if (c < 0 || y > FRONT + 40) return;
+  const a = lane(w.cam.x + 1, y), b = lane(w.cam.x + VIEW_W - 1, y), k = scaleAt(y), n = 24;
+  p.rect(a, y - 1, b - a, 2 + 2 * k, 0xfff27a);
+  for (let i = 0; i < n; i++) p.rect(a + ((b - a) * i) / n, y - 2 - ((i * 7 + p.t * 3) % 9) * k, 2, 6 * k, i % 2 ? 0x80e0ff : 0xffffff);
+}
 
 export function makeTrap(s: TrapSpec): Prop {
   const x = s.x * TILE, y = s.y * TILE, cx = x + 8;
@@ -82,13 +121,13 @@ export function makeTrap(s: TrapSpec): Prop {
       };
     }
     case 'desmorona': {
-      const f: Surface = { x, y, w: s.w * TILE, dx: 0, dy: 0, on: true };
-      let t0 = Infinity, c = Infinity;
+      const f: Surface = { x, y, w: s.w * TILE, dx: 0, dy: 0, on: true, t0: Infinity };
+      let c = Infinity;
       return {
         surface: f,
         step(w) {
-          c = since(w, t0);
-          if (c > 210) for (const p of w.players) if (p.ride === f) { t0 = w.tick; c = 0; w.sfx('racha'); }
+          c = since(w, f.t0!);
+          if (c > 210) for (const p of w.players) if (p.ride === f) { f.t0 = w.tick; c = 0; w.sfx('racha'); }
           if (c === 42) { w.sfx('prensa'); w.burst(x + f.w / 2, y + 6, 'papel', 10, 2); }
           f.on = c < 42 || c > 200;
         },
@@ -222,6 +261,49 @@ export function makeTrap(s: TrapSpec): Prop {
         },
       };
     }
+    case 'raia': {
+      const W = s.w * TILE;
+      let c = 0;
+      const on = (): boolean => c > s.period * 0.6;
+      const view = (w: World): boolean => x + W > w.cam.x && x < w.cam.x + VIEW_W;
+      return {
+        step(w) {
+          c = (w.tick + phase) % s.period;
+          if (view(w)) { if (c === Math.ceil(s.period * 0.6) - 50) w.sfx('aviso'); else if (on() && c % 24 === 0) w.sfx('choque'); }
+          if (on()) shockWater(w, x, x + W);
+        },
+        draw(p, w) { if (view(w)) drawShockWater(p, w, x, x + W, y, on() ? 2 : c > s.period * 0.6 - 50 ? 1 : 0); },
+      };
+    }
+    case 'viga': {
+      let c = 0;
+      return {
+        step(w) { c = (w.tick + phase) % s.period; if (w.arena && here(w, x)) stepBeam(w, c); },
+        draw(p, w) { if (w.arena && here(w, x)) drawBeam(p, w, c); },
+      };
+    }
+    case 'rolo': {
+      let c = 0, fx = 0, py = 0;
+      return {
+        step(w) {
+          c = (w.tick + phase) % s.period;
+          fx = x + 60 + ((Math.floor((w.tick + phase) / s.period) * 5) % 7) * 60;
+          const k = c / ROLL;
+          py = BACK + (FRONT - BACK) * k * k;
+          if (!w.arena || !here(w, x)) return;
+          if (c === 0) w.sfx('aviso');
+          if (c === 60) w.sfx('rola');
+          if (py > FRONT - 14 && py < FRONT + 8) w.hurtRect(fx - 12, FRONT - 22, 24, 22);
+        },
+        draw(p, w) {
+          if (!w.arena || !here(w, x) || py > 290) return;
+          for (let i = 0; i < 6; i++) { const gy = BACK + (FRONT - BACK) * (i / 5); if (blink(p) && gy > py) p.rect(lane(fx, gy) - 8 * scaleAt(gy), gy - 1, 16 * scaleAt(gy), 2, 0xff5050); }
+          const k = scaleAt(py);
+          p.sprite('p_rolo', lane(fx, py), py - 13 * k, false, false, 1, 0, k);
+          p.rect(lane(fx, py) - 11 * k, py - 4 * k - ((c * 2) % Math.ceil(18 * k)), 22 * k, 2, 0x181420, 0.6);
+        },
+      };
+    }
     case 'segredo': {
       let taken = false;
       return {
@@ -240,7 +322,8 @@ export function makeTrap(s: TrapSpec): Prop {
           }
         },
         draw(p, w) {
-          if (taken || !seen(w, cx, y) || isSolid(w.grid.atPx(cx, y))) return;
+          const wall = w.grid.atPx(cx, y);
+          if (taken || !seen(w, cx, y) || isSolid(wall) || wall === T.FAKE) return;
           p.sprite('p_disquete', cx, y + 2 + Math.sin(p.t * 0.08) * 2);
         },
       };

@@ -11,9 +11,11 @@ const HEADS = {
   foto: ['.yyy......', 'yyyyyyyy..', 'yyYyyyyyy.', 'yyyyysssss', 'yysssswkss', 'yyssspwkss', 'yy.sssssss', 'yy.ssssrrs', 'y...sssss.', '....ssS...'],
   perg: ['...lll....', '..lllll...', '.lgllllll.', 'lglllsssss', 'llsscwcwcs', 'llssckcwcs', '.lssscsscs', '.lssssssss', '..sspppss.', '...sssS...'],
 } as const;
+/** Nuca do Téo, com a haste do headset: fases de frente. */
+const NUCA = ['..hhhhhh..', '.hhHHHhhh.', 'hhhhhhhhhh', 'hGGGGGGGGh', 'ggHhhhhHgg', 'gghhhhhhgg', '.ghhhhhhg.', '..hhhhhh..', '..ssssss..', '...sSSs...'];
 export type HeadId = keyof typeof HEADS;
 
-interface Look { head: HeadId; shirt: string; shade: string; pants: string; pantsShade: string; skin: string; shoe: string; short?: boolean; badge?: boolean; tie?: string }
+interface Look { head: HeadId; shirt: string; shade: string; pants: string; pantsShade: string; skin: string; shoe: string; short?: boolean; badge?: boolean; back?: boolean; tie?: string }
 export const LOOKS: Record<HeadId, Look> = {
   teo: { head: 'teo', shirt: 'b', shade: 'B', pants: 'j', pantsShade: 'J', skin: 's', shoe: 'w', badge: true },
   duda: { head: 'duda', shirt: 'n', shade: 'N', pants: 'm', pantsShade: 'M', skin: 'd', shoe: 'r', badge: true },
@@ -77,7 +79,7 @@ export function person(l: Look, o: Pose): Pix {
   p.rect(sx - 4, ty, 9, 10, l.shirt).rect(sx - 4, ty, 2, 10, l.shade).rect(sx - 4, ty + 9, 9, 1, 'k');
   if (l.badge) p.rect(sx + 2, ty + 4, 2, 3, 'w').set(sx + 2, ty + 3, 'y').set(sx + 1, ty + 2, 'y');
   if (l.tie) p.rect(sx + 2, ty + 1, 1, 6, l.tie);
-  p.mat(sx - 4, ty - 10, HEADS[l.head]);
+  p.mat(sx - 4, ty - 10, l.back ? NUCA : HEADS[l.head]);
   if (o.gun && o.gun !== 'p') {
     const g = GUNS[o.gun];
     p.mat(sx + g.x, sy + g.y, g.m);
@@ -99,6 +101,10 @@ export function addPeople(out: Sprites): void {
   const t = LOOKS.teo, d = new Pix(W, 18);
   d.line(18, 12, 32, 13, t.pants, 4).line(18, 14, 28, 15, t.pantsShade, 3).rect(32, 11, 3, 5, t.shoe).rect(9, 7, 11, 8, t.shirt).rect(9, 13, 11, 2, t.shade).line(11, 13, 5, 15, t.skin, 2).mat(8, 0, HEADS.teo).mat(20, 7, GUN_H);
   out.set('teo_desliza', d.outline());
+  const costas = { ...t, badge: false, back: true };
+  for (const leg of LEGS) out.set(`teo_b_${leg}`, person(costas, { leg, gun: 'u', mug: true }));
+  // Agachado de costas: solas perto da tela e a cabeça lá na frente.
+  out.set('teo_b_p', new Pix(30, 20).mat(10, 1, NUCA).rect(9, 10, 12, 5, t.shirt).rect(9, 13, 12, 2, t.shade).rect(8, 14, 6, 3, t.pants).rect(16, 14, 6, 3, t.pantsShade).rect(7, 16, 6, 3, t.shoe).rect(17, 16, 6, 3, t.shoe).rect(20, 4, 2, 7, 'R').outline());
   for (const who of ['teo', 'duda'] as const) {
     const l = LOOKS[who];
     for (const leg of LEGS) {

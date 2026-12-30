@@ -61,6 +61,8 @@ export abstract class Boss {
   protected onStage(_w: World): void { /* opcional */ }
   protected abstract update(w: World): void;
   abstract draw(p: Painter, w: World): void;
+  /** Camada por cima do jogador e da água. */
+  drawFront(_p: Painter, _w: World): void { /* opcional */ }
 
   /** Devolver false = o alvo não era o corpo do chefe (não pisca). */
   onHit(_i: number, dmg: number, _w: World): void | false { this.hp -= dmg; }

@@ -10,7 +10,9 @@ interface Move {
   /** Aviso desenhado antes (k negativo) e perigo durante. */
   draw?(e: Enemy, p: Painter, w: World, k: number): void;
 }
-interface Mini { name: string; hp: number; w: number; h: number; frame: string; moves: (keyof typeof MOVES)[]; shot: FoeShot }
+interface Mini { name: string; hp: number; w: number; h: number; frame: string; moves: (keyof typeof MOVES)[]; shot: FoeShot;
+  /** Fase de frente: fica na parede do fundo, balançando de um lado para o outro. */
+  fundo?: boolean }
 
 const hop = (e: Enemy, w: World): void => { if (!e.grounded) return; w.sfx('prensa'); w.shake(3); for (const d of [-1, 1]) w.foeShot('onda', e.x + d * 20, e.y - 6, d * 2.3, 0, 70); };
 /** Golpes que os mini-chefes combinam. Cada um tem uma resposta: pular, deitar, sair do lugar ou rebater. */
@@ -76,6 +78,10 @@ const MOVES = {
     },
     draw(_e, p, w, k) { if (k < 0 && k % 10 < 6) for (const x of [16, 464]) p.text('!', w.cam.x + x, w.cam.y + 180, 0xff5050); },
   },
+  /** Só na fase de frente: dois clientes correm do fundo. */
+  cliente: {
+    run(e, w, k) { if (k === 0 || k === 50) w.spawn('avanca', e.x, e.y).arena = e.arena; return k > 100; },
+  },
 } satisfies Record<string, Move>;
 
 /** Um por fase. Ordem dos golpes fixa: dá para decorar. */
@@ -89,11 +95,15 @@ export const MINIS = {
   antivirus: { name: 'ANTIVÍRUS VENCIDO', hp: 40, w: 36, h: 40, frame: 'mini_antivirus', moves: ['leque', 'corrida', 'radial'], shot: 'popup' },
   etiquetona: { name: 'ETIQUETADORA INDUSTRIAL', hp: 42, w: 44, h: 36, frame: 'mini_etiquetona', moves: ['feixe', 'leque', 'chama', 'salto'], shot: 'etiqueta' },
   plotter: { name: 'PLOTTER A0', hp: 48, w: 46, h: 40, frame: 'mini_plotter', moves: ['feixe', 'arco', 'salto', 'radial', 'corrida'], shot: 'tinta' },
+  cortador: { name: 'CORTADOR DE GRAMA AUTÔNOMO', hp: 38, w: 42, h: 30, frame: 'mini_cortador', moves: ['corrida', 'arco', 'salto', 'corrida', 'leque'], shot: 'papel' },
+  quadro: { name: 'QUADRO SEM ETIQUETA', hp: 34, w: 44, h: 44, frame: 'mini_quadro', moves: ['leque', 'radial', 'leque', 'cliente'], shot: 'choque', fundo: true },
+  pombo: { name: 'POMBO-CORREIO CORPORATIVO', hp: 38, w: 36, h: 32, frame: 'mini_pombo', moves: ['salto', 'arco', 'leque', 'salto', 'radial'], shot: 'laudo2' },
 } satisfies Record<string, Mini>;
 export type MiniId = keyof typeof MINIS;
 
 function def(m: Mini): EnemyDef {
   return {
+    fly: m.fundo, touch: !m.fundo,
     w: m.w, h: m.h, hp: m.hp, score: 3000, debris: 'papel', mini: m.name,
     init(e, w) { e.hp = Math.round(m.hp * w.run.diff.bossHp); w.sfx('rugido'); },
     update(e, w) {
@@ -103,6 +113,7 @@ function def(m: Mini): EnemyDef {
         e.dir = Math.sign(w.near(e.x).x - e.x) || 1;
         if (e.t > 46 * w.run.diff.wait) { e.go(1); w.sfx('aviso'); }
       } else if (e.t >= ARM && mv.run(e, w, e.t - ARM, m)) { e.b++; e.go(0); }
+      if (m.fundo) e.x = w.cam.x + 240 + Math.sin(e.age * 0.018) * 62;
       e.x = Math.max(w.cam.x + 26, Math.min(w.cam.x + 454, e.x));
     },
     onDeath(e, w) { w.explode(e.x, e.y - 20, 50); w.dropItem(e.id % 2 ? 'S' : 'M', e.x, e.y - 20); w.sfx('chefe'); w.shake(6); },

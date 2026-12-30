@@ -11,6 +11,12 @@ import { esquiva } from './esquiva';
 export function luta(n: number, form = 1, stage = 1, diff = 1): World {
   const w = new World(compile(LEVELS[n]), newRun(DIFFICULTIES[diff]), { checkpoint: bossDoor(n), retry: true, form, god: true });
   for (let k = 0; k < 60; k++) w.step([noInput()]);
+  if (!w.boss) { // antessala separada da arena: entra e espera a câmera chegar
+    const at = w.level.boss, up = w.vertical;
+    w.cam.x = at.x;
+    w.players[0].place(at.x + (up ? 240 : 100), at.y + (up ? 14.9 : 13.9) * 16);
+    for (let k = 0; k < 150; k++) w.step([noInput()]);
+  }
   const b = w.boss!;
   for (let s = 1; s < stage; s++) { b.hp = b.maxHp * (1 - s / b.stages) - 1; w.step([noInput()]); }
   b.go('espera');

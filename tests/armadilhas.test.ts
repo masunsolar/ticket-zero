@@ -10,7 +10,7 @@ import { noInput, type Input } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { plan } from './bot';
 
-const TRAPS = ['garra', 'bobina', 'desmorona', 'torreta', 'gaveta', 'braco', 'porta', 'queda', 'goteira', 'shock', 'press'];
+const TRAPS = ['garra', 'bobina', 'desmorona', 'torreta', 'gaveta', 'braco', 'porta', 'queda', 'goteira', 'shock', 'press', 'raia', 'viga', 'rolo', 'cascata'];
 const FASES = LEVELS.filter(d => d.sections.length > 3); // as arenas finais são só o chefe
 const press = (o: Partial<Input>): Input => ({ ...noInput(), ...o });
 /** Sala vazia com uma armadilha só. O jogador começa ao lado dela. */
@@ -102,10 +102,10 @@ describe('justiça das armadilhas', () => {
 
 // Percorre a fase inteira sem levar NENHUM golpe de armadilha: prova que sempre existe saída.
 describe('há caminho sem dano por todas as armadilhas', () => {
-  it.each(FASES.map((d, n) => [n + 1, d] as const))('fase %i', (n, d) => {
+  it.each(FASES.filter(d => d.dir !== 'frente').map(d => [d.name, d] as const))('%s', (n, d) => {
     const w = new World(compile(d), newRun(DIFFICULTIES[1]), {}), p = w.players[0];
     let steps = 0, rest = null as Input[] | null;
-    const onde = (): string => `fase ${n} x=${(p.x / 16).toFixed(1)} y=${(p.y / 16).toFixed(1)}`;
+    const onde = (): string => `${n} x=${(p.x / 16).toFixed(1)} y=${(p.y / 16).toFixed(1)}`;
     const clear = (): void => { for (const e of w.enemies.items) if (e.active) { if (e.arena) w.killEnemy(e); else e.active = false; } w.foeShots.clear(); };
     while (w.state === 'play' && steps < 60 * 400) {
       const q: Input[] | null = p.grounded && !w.arena ? plan(w, p, w.vertical ? 60 : 130, { safe: true }) ?? rest : [noInput()];

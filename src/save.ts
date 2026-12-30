@@ -6,14 +6,15 @@ export interface Save {
   hiscore: number;
   /** Maior fase já alcançada (índice em LEVELS), de onde o CONTINUAR parte. */
   reached: number;
-  /** 2 = já conta as quatro fases dos clientes; 3 = já conta as lutas finais depois da Impressora-Mãe. */
+  /** 2 = já conta as quatro fases dos clientes; 3 = já conta as lutas finais depois da Impressora-Mãe;
+   * 4 = já conta o jardim, o túnel e a fachada. */
   version: number;
   finished: boolean;
   keys: [Record<Action, string>, Record<Action, string>] | null;
   pad: Record<Action, number> | null;
 }
 const KEY = 'ticket-zero';
-const DEFAULTS: Save = { music: 6, sfx: 8, shake: true, hiscore: 0, reached: 0, version: 3, finished: false, keys: null, pad: null };
+const DEFAULTS: Save = { music: 6, sfx: 8, shake: true, hiscore: 0, reached: 0, version: 4, finished: false, keys: null, pad: null };
 
 /** Mescla o que veio do disco com os padrões, descartando campos de tipo errado. */
 export function parseSave(raw: string | null): Save {
@@ -26,12 +27,14 @@ export function parseSave(raw: string | null): Save {
       const v = r[k];
       if (typeof v === 'number' && Number.isFinite(v)) s[k] = Math.max(0, Math.min(max, Math.floor(v)));
     };
-    num('music', 10); num('sfx', 10); num('hiscore', 1e9); num('reached', 11);
+    num('music', 10); num('sfx', 10); num('hiscore', 1e9); num('reached', 14);
     // Antes dos clientes, o índice 4 era a última fase. Quem já tinha chegado lá continua com ela.
     const v = typeof r.version === 'number' ? r.version : 1;
     if (v < 2 && s.reached === 4) s.reached = 8;
     // Quem já terminou o jogo antes das lutas finais começa direto nelas.
     if (v < 3 && r.finished === true) s.reached = 9;
+    // Três fases novas entraram no meio: cada índice antigo aponta para a mesma fase de antes.
+    if (v < 4) s.reached = [0, 2, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14][Math.min(s.reached, 11)];
     if (typeof r.shake === 'boolean') s.shake = r.shake;
     if (typeof r.finished === 'boolean') s.finished = r.finished;
     if (Array.isArray(r.keys) && r.keys.length === 2) s.keys = r.keys as Save['keys'];
