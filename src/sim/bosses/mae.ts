@@ -7,13 +7,14 @@ import { Boss, box } from './base';
 const CMYK = [0x18c0e0, 0xe03a9a, 0xf0d020, 0x2a2438];
 const ORDER: Record<number, string[]> = {
   1: ['letter', 'toner', 'fusor'],
-  2: ['toner', 'mergulho', 'radial'],
-  3: ['bote', 'caixotes', 'toner'],
+  2: ['cartuchos', 'mergulho', 'radial'],
+  3: ['letras', 'bote', 'caixotes', 'quente'],
 };
 /** O código aparece no visor antes de cada ataque: decorar os erros é a forma de aprender a luta. */
 const CODES: Record<string, string> = {
   letter: 'PC LOAD LETTER', toner: 'E-13 TONER BAIXO', fusor: 'E-50 FUSOR QUENTE',
   mergulho: 'E-79 ERRO DE FIRMWARE', radial: 'E-02 BANDEJA ABERTA',
+  cartuchos: 'E-22 TROQUE OS CARTUCHOS', letras: 'P C L O A D', quente: 'E-50 FUSOR DERRETENDO',
   bote: 'ALIMENTAR MANUALMENTE', caixotes: 'E-41 PAPEL ERRADO', espera: 'PRONTA', troca: 'REINICIANDO...',
 };
 
@@ -26,49 +27,39 @@ export class Mae extends Boss {
   private low = false;
 
   constructor(w: World, bx: number, by: number) {
-    super(w, 95, bx, by);
+    super(w, 310, bx, by);
     this.x = this.px = bx + 408; this.y = this.py = this.floor;
     this.boxes.push(box(96, 118));
   }
 
-  override get parts(): number { return 3; }
-  override get progress(): number { return (this.form - 1 + super.progress) / 3; }
-  override tick(w: World): void {
-    if (this.hp <= 0 && this.form < 3) { this.morph(w); return; }
-    super.tick(w);
-  }
-  override startAt(n: number, w: World): void { while (this.form < n) this.morph(w); }
-  private morph(w: World): void {
-    this.form++;
-    this.hp = this.maxHp;
-    this.stage = 1;
-    this.n = 0;
-    w.hitstop = 10;
-    w.shake(8);
-    w.sfx('furia');
-    w.foeShots.clear();
-    for (const e of w.enemies.items) if (e.active && e.def.debris) w.killEnemy(e);
-    w.addScore(3000);
+  /** Metade final de cada fase: carcaça rachada e ataques mais apertados. */
+  private get tired(): boolean { return this.hp < (this.top + this.end) / 2; }
+  protected override onStage(w: World): void {
+    this.form = this.stage;
     w.say('mae', this.form === 2 ? 'ERRO 0X02: CARCAÇA REMOVIDA. DESEMPENHO MELHOROU.' : 'ERRO 0X03: MODO PERSEGUIÇÃO. CORRA. RECOMENDADO.');
-    this.go('troca');
+  }
+  protected override setup(w: World): void { this.form = this.stage; if (this.form === 3) this.startBelt(w); }
+  protected override changing(w: World, t: number): void {
+    super.changing(w, t);
+    const [x, y] = this.spot;
+    this.x += (x - this.x) * 0.05; this.y += (y - this.y) * 0.05;
+    // Ela passa para a esquerda: um vento tira o Téo do caminho antes de ela chegar.
+    if (this.form === 3) for (const p of w.players) if (p.alive && p.x < this.bx + 180) p.x += 2.6;
+    this.place();
+  }
+  override startAt(n: number, w: World): void { super.startAt(n, w); [this.x, this.y] = this.spot; if (this.form === 3) for (const p of w.players) p.place(this.bx + 250, this.floor); this.px = this.x; this.py = this.y; this.place(); }
+  private get spot(): [x: number, y: number] { return [[this.bx + 408, this.floor], [this.bx + 240, this.by + 110], [this.bx + 20, this.floor]][this.form - 1] as [number, number]; }
+  private place(): void {
+    const b = this.boxes[0];
+    if (this.form === 1) { b.x = this.x; b.y = this.floor; }
+    else if (this.form === 2) { b.x = this.x; b.y = this.y; b.w = 60; b.h = 54; }
+    else { b.x = this.x + 14 + this.reach; b.y = this.floor; b.w = 84; b.h = 110; }
   }
 
   protected update(w: World): void {
-    const p = w.near(this.x), s2 = this.stage === 2, fl = this.floor;
-    const b = this.boxes[0];
-    b.on = this.state !== 'troca';
-    if (this.state === 'troca') {
-      if (this.t % 10 === 0) w.explode(this.x + w.rng.range(-50, 50), this.y - w.rng.range(20, 110));
-      if (this.form === 2) { this.x += (this.bx + 240 - this.x) * 0.03; this.y += (this.by + 110 - this.y) * 0.03; }
-      else {
-        this.x += (this.bx + 20 - this.x) * 0.04; this.y += (fl - this.y) * 0.04;
-        if (this.t === 60) this.startBelt(w);
-      }
-      if (this.t > 130) this.go('espera');
-      return;
-    }
+    const p = w.near(this.x), s2 = this.tired, fl = this.floor;
     if (this.state === 'espera') {
-      if (this.t > this.wait(w, s2 ? 40 : 60)) { const o = ORDER[this.form]; this.go(o[this.n++ % o.length]); w.sfx('codigo'); }
+      if (this.t > this.wait(w, s2 ? 40 : 60)) { this.n++; this.go(this.pick(w, ORDER[this.form])); w.sfx('codigo'); }
     }
     // Movimento de base de cada forma.
     if (this.form === 2 && this.state !== 'mergulho') {
@@ -128,6 +119,30 @@ export class Mae extends Boss {
         }
         if (this.t > 130) this.go('espera');
         break;
+      case 'cartuchos': // cada cor cai onde você está e deixa uma poça para pular
+        if (this.t % 38 === 1 && this.t < 38 * 4) {
+          const c = CMYK[Math.floor(this.t / 38)], x = Math.max(16, Math.min(464, p.x - this.bx));
+          this.cols([x], 28, { warn: 48, hold: 12, color: c, sfx: 'tinta' });
+          this.zone({ x: this.bx + x - 22, y: fl - 8, w: 44, h: 8, warn: 60, hold: 110, color: c, sfx: 'passo' });
+        }
+        if (this.t > 215) this.go('espera');
+        break;
+      case 'letras': // PC LOAD: as letras despencam e a esteira as arrasta até a boca
+        if (this.t === 1) {
+          const at = [150, 215, 280, 345, 410, 465];
+          'PCLOAD'.split('').forEach((c, i) => {
+            const x = at.splice(Math.floor(w.rng.next() * at.length), 1)[0];
+            this.zone({ x: this.bx + x - 12, y: fl - 24, w: 24, h: 24, vx: -1.5, warn: 56 + i * 30, hold: 150, frame: `letra_${c}`, drop: true, sfx: 'prensa' });
+          });
+        }
+        if (this.t > 280) this.go('espera');
+        break;
+      case 'quente': // o fusor derrete por cima e por baixo, com caixote no meio
+        if (this.t === 1) this.band(false, { warn: 60, hold: 18, color: 0xf08a30 });
+        if (this.t === 84) this.band(true, { warn: 60, hold: 14, color: 0xf08a30 });
+        if (this.t === 150) w.spawn('caixote', this.bx + 500, fl);
+        if (this.t > 235) this.go('espera');
+        break;
       case 'bote': {
         const k = this.t - 50;
         if (k === 0) w.sfx('rugido');
@@ -140,9 +155,7 @@ export class Mae extends Boss {
         if (this.t > 170) this.go('espera');
         break;
     }
-    if (this.form === 1) { b.x = this.x; b.y = fl; }
-    else if (this.form === 2) { b.x = this.x; b.y = this.y; b.w = 60; b.h = 54; }
-    else { b.x = this.x + 14 + this.reach; b.y = fl; b.w = 84; b.h = 110; }
+    this.place();
   }
 
   /** Última forma: o piso da arena vira esteira que puxa para a boca. */
@@ -155,7 +168,8 @@ export class Mae extends Boss {
   }
 
   draw(p: Painter, w: World): void {
-    const f = this.flash > 0, fl = this.floor, hurt = this.stage === 2;
+    if (this.form === 3) this.dark(p, 0x501008, 0.3);
+    const f = this.flash > 0, fl = this.floor, hurt = this.tired;
     if (this.form === 1) {
       p.foot(hurt ? 'mae_gab1' : 'mae_gab0', this.x, this.y, false, f);
       if (this.state === 'fusor') {
