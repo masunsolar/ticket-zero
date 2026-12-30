@@ -4,7 +4,7 @@ import type { Action } from './input/input';
 export interface Save {
   music: number; sfx: number; shake: boolean;
   hiscore: number;
-  /** Maior fase já alcançada (índice em LEVELS), liberada em "Continuar da fase". */
+  /** Maior fase já alcançada (índice em LEVELS), de onde o CONTINUAR parte. */
   reached: number;
   /** 2 = já conta as quatro fases dos clientes; 3 = já conta as lutas finais depois da Impressora-Mãe. */
   version: number;
@@ -41,10 +41,15 @@ export function parseSave(raw: string | null): Save {
 }
 
 function load(): Save {
-  // Em aba anônima ou iframe restrito, só acessar localStorage já pode lançar erro.
-  try { return parseSave(localStorage.getItem(KEY)); } catch { return parseSave(null); }
+  // Em iframe restrito, só acessar os cookies já pode lançar erro.
+  try {
+    const c = document.cookie.split('; ').find(s => s.startsWith(`${KEY}=`));
+    // Sem cookie, aproveita o save das versões antigas, que ficava no localStorage.
+    return parseSave(c ? decodeURIComponent(c.slice(KEY.length + 1)) : localStorage.getItem(KEY));
+  } catch { return parseSave(null); }
 }
 export const save: Save = load();
 export function persist(): void {
-  try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sem armazenamento: o jogo continua */ }
+  // Um ano, renovado a cada gravação.
+  try { document.cookie = `${KEY}=${encodeURIComponent(JSON.stringify(save))}; max-age=31536000; SameSite=Lax`; } catch { /* sem armazenamento: o jogo continua */ }
 }

@@ -14,6 +14,8 @@ export async function open(url = URL_DEV, opts = {}) {
   await page.waitForTimeout(700);
   return { browser, page, errors };
 }
+/** O que o jogo guardou no cookie. */
+export const saved = page => page.evaluate(() => JSON.parse(decodeURIComponent(document.cookie.match(/ticket-zero=([^;]*)/)?.[1] ?? '{}')));
 /** Pula direto para uma fase (só em desenvolvimento). */
 export const jump = (page, level, opts = {}, diff = 1) => page.evaluate(async ([level, opts, diff]) => {
   const { newRun, DIFFICULTIES } = await import('/src/data/difficulty.ts');

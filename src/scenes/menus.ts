@@ -40,22 +40,17 @@ export class TitleScene extends UiScene {
   }
   private main(): void {
     this.menu = new Menu([
-      { label: () => 'ABRIR CHAMADO', ok: () => { this.bosses = false; this.levels(); } },
+      ...(save.reached > 0 ? [{ label: () => 'CONTINUAR', ok: () => this.campaign(save.reached), hint: `${LEVELS[save.reached].tag}: ${LEVELS[save.reached].name}` }] : []),
+      { label: () => 'ABRIR CHAMADO', ok: () => this.campaign(0), hint: save.reached > 0 ? 'COMEÇA DO INÍCIO, SEM PERDER O PROGRESSO SALVO' : undefined },
       { label: () => 'CHEFES: OS CLIENTES', ok: () => this.clients(), hint: 'SÓ AS LUTAS DO CAPÍTULO DOS CLIENTES' },
       { label: () => 'OPÇÕES', ok: () => this.scene.start('opcoes') },
       { label: () => 'CONTROLES', ok: () => this.scene.start('controles') },
     ]);
   }
-  /** Última fase que dá para escolher: o código libera todas até sair do título. */
-  private get top(): number { return this.konami ? LEVELS.length - 1 : save.reached; }
-  private levels(): void {
-    if (this.top === 0) { this.difficulty(); return; }
-    this.stage = 0;
-    const pick = (d: number): void => { this.stage = (this.stage + d + this.top + 1) % (this.top + 1); };
-    this.menu = new Menu([
-      { label: () => `${LEVELS[this.stage].tag}: ${LEVELS[this.stage].name}`, side: pick, ok: () => this.difficulty(), hint: '← → ESCOLHE A FASE' },
-      { label: () => 'VOLTAR', ok: () => this.main() },
-    ]);
+  private campaign(stage: number): void {
+    this.bosses = false;
+    this.stage = stage;
+    this.difficulty();
   }
   private clients(): void {
     this.bosses = true;
@@ -101,9 +96,9 @@ export class TitleScene extends UiScene {
     p.foot(`teo_f_r${Math.floor(p.t / 5) % 8}`, 70, 222);
     for (let i = 0; i < 3; i++) p.foot(`${['urg', 'foto', 'mex'][i]}_r${Math.floor(p.t / 4 + i * 3) % 8}`, 380 + i * 32, 222, true);
     p.rect(130, 122, 220, 84, 0x181420, 0.72);
-    this.menu.draw(p, 240, 136, 17);
-    if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS + TODAS AS FASES! O RH NÃO VIU.', 240, 214, 0xfff27a); }
-    else if (this.konami) p.text('♥ X 30  TODAS AS FASES', 240, 214, 0xe04848);
+    this.menu.draw(p, 240, 134, 16);
+    if (this.flash > 0) { this.flash -= n; p.text('30 VIDAS! O RH NÃO PODE SABER.', 240, 214, 0xfff27a); }
+    else if (this.konami) p.text('♥ X 30', 240, 214, 0xe04848);
     p.text(`RECORDE ${save.hiscore}`, 240, 12, 0xd8dce8);
     if (!this.menu.items[this.menu.at].hint) p.text(`MOUSE OU SETAS ESCOLHEM  ${input.label('jump')} CONFIRMA`, 240, 256, 0x9aa0ae);
     this.menu.step(m);

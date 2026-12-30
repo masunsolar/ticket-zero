@@ -3,7 +3,7 @@
  * continues, velocidade em vários Hz, custo por quadro e vazamentos.
  * Uso: npm run dev, e em outro terminal: node tests/navegador.mjs
  */
-import { jump, open } from './lib.mjs';
+import { jump, open, saved } from './lib.mjs';
 
 let bad = 0;
 const check = (name, ok, extra = '') => { console.log(ok ? 'ok   ' : 'FALHA', name, extra); if (!ok) bad++; };
@@ -16,7 +16,7 @@ async function menus() {
   const shot = n => page.screenshot({ path: `shots/${n}.png` });
   await keys(page, 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA');
   await shot('m_konami');
-  await keys(page, 'Enter', 'Enter'); await shot('m_dificuldade');
+  await keys(page, 'Enter'); await shot('m_dificuldade');
   await keys(page, 'ArrowDown', 'Enter'); await page.waitForTimeout(300); // SEXTA
   await keys(page, 'Escape'); await page.waitForTimeout(500);
   const r = await world(page, w => ({ l: w.run.players[0].lives, d: w.run.diff.id }));
@@ -25,7 +25,7 @@ async function menus() {
   const t0 = await world(page, w => w.tick); await page.waitForTimeout(300);
   check('pausa congela a simulação', t0 === await world(page, w => w.tick));
   await keys(page, 'ArrowDown', 'ArrowLeft', 'ArrowLeft');
-  check('volume salvo', await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero')).music) === 4);
+  check('volume salvo', (await saved(page)).music === 4);
   await keys(page, 'Escape'); await page.waitForTimeout(200);
   check('despausa', t0 !== await world(page, w => w.tick));
   // Perde tudo e usa os continues até acabar.
@@ -68,7 +68,7 @@ async function chefes() {
   await page.waitForTimeout(2500); await shot('b_fim');
   await keys(page, 'Escape'); await page.waitForTimeout(500);
   check('Chefes: depois do último vêm os créditos', await active(page) === 'creditos', await active(page)); await shot('b_creditos');
-  const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero') ?? '{}'));
+  const sv = await saved(page);
   check('Chefes: não mexe no progresso da campanha', !sv.reached && !sv.finished, JSON.stringify({ r: sv.reached, f: sv.finished }));
   check('Chefes sem erro no console', !errors.length, errors.join('|')); await browser.close();
 }
@@ -81,12 +81,29 @@ async function codigo() {
     const { browser, page, errors } = await open();
     await keys(page, ...(nome === 'J' ? wasd : setas)); await tiro(page); await page.screenshot({ path: `shots/cod_${nome}.png` });
     check(`código com 2 tiros (${nome}) não aciona o menu`, await active(page) === 'titulo', await active(page));
-    await keys(page, 'Enter', 'ArrowLeft'); await page.screenshot({ path: `shots/cod_fases_${nome}.png` });
     await keys(page, 'Enter', 'Enter'); await page.waitForTimeout(300); await keys(page, 'Escape'); await page.waitForTimeout(500);
     const r = await world(page, (w, s) => ({ l: w.run.players[0].lives, n: s.data_.level }));
-    check(`código com 2 tiros (${nome}): 30 vidas e última fase`, r.l === 30 && r.n === 11, JSON.stringify(r));
+    check(`código com 2 tiros (${nome}): 30 vidas`, r.l === 30 && r.n === 0, JSON.stringify(r));
     check('código sem erro no console', !errors.length, errors.join('|')); await browser.close();
   }
+}
+
+async function progresso() {
+  const { browser, page, errors } = await open();
+  const recarrega = async () => { await page.reload(); await page.waitForTimeout(900); };
+  const fase = async () => { await keys(page, 'Enter', 'Enter'); await page.waitForTimeout(300); await keys(page, 'Escape'); await page.waitForTimeout(500); return world(page, (w, s) => s.data_.level); };
+  await page.screenshot({ path: 'shots/p_novo.png' });
+  check('save: sem progresso, começa na fase 1', await fase() === 0);
+  await jump(page, 3); await page.waitForTimeout(500); await recarrega(); await page.screenshot({ path: 'shots/p_continuar.png' });
+  check('save: CONTINUAR volta à fase salva', await fase() === 3);
+  await recarrega(); await keys(page, 'ArrowDown'); await page.screenshot({ path: 'shots/p_inicio.png' });
+  check('save: ABRIR CHAMADO começa do início', await fase() === 0);
+  check('save: recomeçar não apaga o progresso', (await saved(page)).reached === 3);
+  await page.context().clearCookies(); await page.evaluate(() => localStorage.setItem('ticket-zero', '{"reached":2,"version":3}')); await recarrega();
+  check('save: aproveita o progresso antigo do localStorage', await fase() === 2);
+  await page.context().clearCookies(); await page.evaluate(() => { localStorage.clear(); document.cookie = 'ticket-zero=%E0%A4%A'; }); await recarrega();
+  check('save: cookie corrompido não trava', await fase() === 0);
+  check('save sem erro no console', !errors.length, errors.join('|')); await browser.close();
 }
 
 async function gamepad() {
@@ -97,7 +114,7 @@ async function gamepad() {
   });
   const btn = async i => { await page.evaluate(i => { window.__pad.buttons[i].pressed = true; }, i); await page.waitForTimeout(50); await page.evaluate(i => { window.__pad.buttons[i].pressed = false; }, i); await page.waitForTimeout(50); };
   for (const b of [12, 12, 13, 13, 14, 15, 14, 15, 1, 0]) await btn(b);
-  await btn(0); await btn(0); await btn(0); await page.waitForTimeout(300); // abrir, fase, dificuldade
+  await btn(0); await btn(0); await page.waitForTimeout(300);
   check('gamepad: Konami e menu', await active(page) === 'cena', await active(page));
   await btn(9); await page.waitForTimeout(500);
   check('gamepad: Konami valeu', await world(page, w => w.run.players[0].lives) === 30);
@@ -257,7 +274,7 @@ async function mouse() {
   await page.waitForTimeout(300);
   check('mouse: menu abre CONTROLES', await active(page) === 'controles', await active(page));
   await click(210, 157); await keys(page, 'KeyT');
-  check('mouse: troca o tiro para T', await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero')).keys[0].fire) === 'KeyT');
+  check('mouse: troca o tiro para T', (await saved(page)).keys[0].fire === 'KeyT');
   await page.screenshot({ path: 'shots/w_controles.png' });
   await click(240, 222); await click(240, 237); await page.waitForTimeout(300);
   check('mouse: volta ao título', await active(page) === 'titulo', await active(page));
@@ -312,7 +329,7 @@ async function toque() {
   check('toque sem erro', !errors.length, errors.join('|')); await browser.close();
 }
 
-const all = { teclas, mouse, toque, menus, chefes, codigo, gamepad, velocidade, final, custo, vazamento };
+const all = { teclas, mouse, toque, menus, chefes, codigo, progresso, gamepad, velocidade, final, custo, vazamento };
 const pick = process.argv.slice(2);
 for (const k of pick.length ? pick : Object.keys(all)) await all[k]();
 process.exitCode = bad ? 1 : 0;

@@ -3,7 +3,7 @@
  * As telas são navegadas com teclas de verdade; dentro das fases o tempo corre acelerado.
  * Uso: npm run dev, e em outro terminal: node tests/e2e.mjs
  */
-import { open } from './lib.mjs';
+import { open, saved } from './lib.mjs';
 
 const { browser, page, errors } = await open();
 const active = () => page.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).join());
@@ -40,8 +40,8 @@ await page.waitForTimeout(6000);
 await page.screenshot({ path: 'shots/creditos.png' });
 await key('Escape');
 await until('titulo');
-const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ticket-zero')));
-console.log('salvo:', JSON.stringify({ hiscore: saved.hiscore, reached: saved.reached, finished: saved.finished }));
+const sv = await saved(page);
+console.log('salvo:', JSON.stringify({ hiscore: sv.hiscore, reached: sv.reached, finished: sv.finished }));
 console.log(errors.length ? errors : 'nenhum erro no console');
 await browser.close();
 process.exitCode = errors.length ? 1 : 0;

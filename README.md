@@ -50,7 +50,9 @@ node tests/navegador.mjs
   um remapeamento ruim.
 - No celular, os botões aparecem no primeiro toque na tela. Use deitado.
 - **F3** mostra FPS, hitboxes e contagem de objetos. Na tela de título, ↑ ↑ ↓ ↓ ← → ← → e dois tiros (ou B A)
-  dão 30 vidas e liberam todas as fases.
+  dão 30 vidas.
+- O progresso fica em um cookie do navegador: **CONTINUAR** volta ao começo da fase mais avançada. Limpar
+  os cookies, trocar de navegador ou jogar em aba anônima começa do zero.
 
 ## Itens
 

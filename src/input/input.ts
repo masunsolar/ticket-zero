@@ -27,7 +27,7 @@ export const padLabel = (b: number): string => PAD_LABELS[b] ?? `BOTÃO ${b}`;
 
 export interface MenuInput { x: number; y: number; ok: boolean; back: boolean; any: boolean; click: boolean; mx: number; my: number }
 
-/** O mapeamento vem do localStorage, que pode estar incompleto ou adulterado. */
+/** O mapeamento vem do save (cookie), que pode estar incompleto ou adulterado. */
 const complete = (m: Partial<Record<Action, unknown>> | null | undefined, type: 'string' | 'number'): boolean =>
   !!m && ACTIONS.every(a => typeof m[a] === type);
 
